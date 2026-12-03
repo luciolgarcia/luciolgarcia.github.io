@@ -187,13 +187,21 @@
   <div class="grupo">
     <label class="tit" for="capa">Layout</label>
     <select id="capa">
-      <option value="olfativo" selected>Familias olfativas similares</option>
-      <option value="linaje">Linajes y flankers</option>
-      <option value="cogusto">Recomendados por el público</option>
-      <option value="similares">Similitud votada (¿huelen parecido?)</option>
-      <option value="ninguna">Ninguno (sólo nube)</option>
+      <optgroup label="Según los usuarios">
+        <option value="similares" selected>Votaron que huelen parecido</option>
+        <option value="cogusto">A quienes les gusta uno, les gusta el otro</option>
+      </optgroup>
+      <optgroup label="Según las notas de la ficha">
+        <option value="olfativo">Familias olfativas similares</option>
+      </optgroup>
+      <optgroup label="Según el nombre y la casa">
+        <option value="linaje">Linajes y flankers</option>
+      </optgroup>
+      <optgroup label="Sin disposición">
+        <option value="ninguna">Ninguno (sólo nube)</option>
+      </optgroup>
     </select>
-    <div id="ctl_similares" style="display:none">
+    <div id="ctl_similares">
       <div class="deslizador">
         <div class="enc"><span>score mínimo</span><b id="v_score">0.30</b></div>
         <input type="range" id="f_score" min="-1" max="1" step="0.05" value="0.3">
@@ -349,7 +357,7 @@ let seleccion = -1, sobre = -1;
 let foco = -1;                   // perfume elegido en "que perfume te gusta"
 let focoSet = null;              // el y sus 5 vecinos mas parecidos
 const VECINOS_MOSTRADOS = 5;
-let capaXY = "olfativo";         // disposicion en uso
+let capaXY = "similares";        // disposicion en uso; igual al <option selected>
 let animando = null;             // tween entre disposiciones
 const TOPE_RELAJAR = 6000;       // arriba de esto el navegador no da
 
