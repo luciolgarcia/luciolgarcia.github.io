@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Encontrá tu perfume</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+  :root {
+    --bg-color: #faf7fa; --sidebar-bg: #f1eaf1; --card-bg: #ffffff;
+    --text-color: #413546; --heading-color: #5c3566; --link-color: #8a4a9c; --link-hover: #5f2f70;
+    --border-color: #e3d7e6; --tag-bg: #ece0ef; --tag-text: #543b5c; --tenue: #7d6e83;
+    --vidrio: rgba(255, 255, 255, .86);
+    --nodo: 92, 53, 102; --arista: 92, 53, 102; --brillo: #b5651d;
+    --ok-bg: #e4f2ea; --ok-tx: #23613f; --fac-bg: #fdf0e1; --fac-tx: #8a4d12;
+  }
+  [data-theme="dark"] {
+    --bg-color: #191420; --sidebar-bg: #231b2c; --card-bg: #1e1826;
+    --text-color: #e9e1ee; --heading-color: #d6a8e6; --link-color: #c89bdb; --link-hover: #e4c6f0;
+    --border-color: #3a2d47; --tag-bg: #3d2d4a; --tag-text: #f3ecf7; --tenue: #ab9cb5;
+    --vidrio: rgba(30, 24, 38, .86);
+    --nodo: 214, 168, 230; --arista: 200, 155, 219; --brillo: #ffb86b;
+    --ok-bg: #1d3a2b; --ok-tx: #9fe0b9; --fac-bg: #3d2a14; --fac-tx: #ffd09c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6; color: var(--text-color); background: var(--bg-color);
+    transition: background-color .3s, color .3s; min-height: 100vh;
+  }
+  #red { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; }
+  #tip {
+    position: fixed; z-index: 30; pointer-events: none; display: none;
+    background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px;
+    padding: 5px 9px; font-size: .8rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); max-width: 260px;
+  }
+  .topbar-simple {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 30px; height: 64px; background: var(--sidebar-bg);
+    border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 50;
+  }
+  .back-btn { color: var(--link-color); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; font-size: .95rem; }
+  .back-btn:hover { color: var(--link-hover); }
+  .top-btn {
+    background: none; border: 1px solid var(--border-color); color: var(--text-color);
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: .85rem;
+  }
+  .top-btn:hover { border-color: var(--link-color); color: var(--link-color); }
+
+  main { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 46px 24px 90px; pointer-events: none; }
+  main > * { pointer-events: auto; }
+  h1 { font-size: 2.5rem; color: var(--heading-color); line-height: 1.15; margin-bottom: 8px; }
+  .bajada { font-size: 1.05rem; opacity: .85; margin-bottom: 26px; max-width: 640px; }
+  header { text-shadow: 0 0 6px var(--bg-color), 0 0 12px var(--bg-color), 0 0 2px var(--bg-color); }
+  h2 { font-size: 1.35rem; color: var(--heading-color); margin-bottom: 10px; }
+  .panel {
+    background: var(--vidrio); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    border: 1px solid var(--border-color); border-radius: 16px; padding: 26px 28px; margin-bottom: 22px;
+  }
+  .modos { display: inline-flex; gap: 6px; background: var(--vidrio); border: 1px solid var(--border-color); border-radius: 30px; padding: 5px; margin-bottom: 18px; }
+  .modos button {
+    border: 0; background: none; color: var(--text-color); font: inherit; font-size: .95rem;
+    padding: 8px 18px; border-radius: 24px; cursor: pointer;
+  }
+  .modos button[aria-selected="true"] { background: var(--heading-color); color: var(--card-bg); font-weight: 600; }
+  .oculto { display: none !important; }
+
+  /* paso a paso */
+  .progreso { display: flex; gap: 6px; margin-bottom: 18px; }
+  .progreso i { flex: 1; height: 4px; border-radius: 2px; background: var(--border-color); }
+  .progreso i.hecho { background: var(--link-color); }
+  .pregunta-n { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+  .opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 16px 0 20px; }
+  .opcion {
+    border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color);
+    border-radius: 12px; padding: 12px 14px; font: inherit; text-align: left; cursor: pointer;
+    display: flex; gap: 10px; align-items: center; transition: border-color .15s, transform .15s;
+  }
+  .opcion:hover { border-color: var(--link-color); transform: translateY(-1px); }
+  .opcion[aria-pressed="true"] { border-color: var(--heading-color); box-shadow: 0 0 0 2px var(--heading-color) inset; font-weight: 600; }
+  .opcion .punto { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .opcion small { display: block; font-weight: 400; color: var(--tenue); font-size: .78rem; }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: 1px solid var(--heading-color); background: var(--heading-color); color: var(--card-bg);
+    font: inherit; font-weight: 600; padding: 9px 20px; border-radius: 24px; cursor: pointer;
+  }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.sec { background: none; color: var(--heading-color); }
+  .transicion { text-align: center; padding: 30px 0; font-size: 1.3rem; letter-spacing: .1em; color: var(--heading-color); font-weight: 700; }
+
+  /* buscador */
+  .buscador { position: relative; }
+  .buscador input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 13px 16px 13px 44px; border-radius: 12px;
+    border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color);
+  }
+  .buscador .fa-magnifying-glass { position: absolute; left: 16px; top: 17px; color: var(--tenue); }
+  .sugerencias {
+    position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 5;
+    background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0,0,0,.12);
+  }
+  .sugerencias button {
+    display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text-color);
+    font: inherit; padding: 9px 16px; cursor: pointer; border-bottom: 1px solid var(--border-color);
+  }
+  .sugerencias button:last-child { border-bottom: 0; }
+  .sugerencias button:hover, .sugerencias button.activa { background: var(--sidebar-bg); }
+  .sugerencias small { color: var(--tenue); }
+  .semillas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .semilla { background: var(--tag-bg); color: var(--tag-text); border-radius: 20px; padding: 5px 8px 5px 14px; font-size: .9rem; display: inline-flex; gap: 8px; align-items: center; }
+  .semilla button { border: 0; background: none; color: inherit; cursor: pointer; font-size: .9rem; }
+
+  /* filtros */
+  .filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: .88rem; }
+  .filtros label { display: inline-flex; align-items: center; gap: 6px; }
+  .filtros select {
+    font: inherit; font-size: .86rem; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color);
+  }
+  .seg { display: inline-flex; border: 1px solid var(--border-color); border-radius: 20px; overflow: hidden; }
+  .seg button { border: 0; background: var(--card-bg); color: var(--text-color); font: inherit; font-size: .84rem; padding: 6px 12px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--tag-bg); color: var(--heading-color); font-weight: 600; }
+
+  /* tarjetas */
+  .resultados { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .tarjeta {
+    background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px;
+    padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 8px; position: relative;
+  }
+  /* aura: acuarela con los colores de sus familias */
+  .aura-caja { position: relative; cursor: help; outline: none; }
+  .aura { height: 58px; border-radius: 10px; overflow: hidden; position: relative; }
+  .aura i { position: absolute; inset: -25%; filter: blur(12px); transition: transform .8s; }
+  .aura-caja:hover .aura i, .aura-caja:focus .aura i { transform: scale(1.12) rotate(8deg); }
+  .dist {
+    display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 6; margin-top: 6px;
+    background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px;
+    padding: 10px 12px; box-shadow: 0 8px 22px rgba(0,0,0,.14); font-size: .8rem;
+  }
+  .aura-caja:hover .dist, .aura-caja:focus .dist { display: block; }
+  .dist-tit { font-weight: 700; color: var(--heading-color); margin-bottom: 6px; }
+  .dist-fila { display: grid; grid-template-columns: 12px 8.5em 1fr 3em; gap: 6px; align-items: center; margin: 3px 0; }
+  .dist-fila .punto { width: 10px; height: 10px; border-radius: 50%; }
+  .dist-pista { height: 6px; background: var(--sidebar-bg); border-radius: 3px; overflow: hidden; }
+  .dist-pista span { display: block; height: 100%; border-radius: 3px; }
+  .dist-fila b { text-align: right; font-weight: 600; }
+  .tarjeta h3 { font-size: 1.08rem; color: var(--heading-color); line-height: 1.25; }
+  .tarjeta .casa { font-size: .85rem; color: var(--tenue); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { font-size: .74rem; background: var(--tag-bg); color: var(--tag-text); border-radius: 10px; padding: 2px 8px; }
+  .badge { font-size: .72rem; font-weight: 700; border-radius: 10px; padding: 2px 8px; }
+  .badge.cat { background: var(--ok-bg); color: var(--ok-tx); }
+  .badge.fac { background: var(--fac-bg); color: var(--fac-tx); }
+  .datos { display: flex; gap: 14px; font-size: .84rem; flex-wrap: wrap; }
+  .porque { font-size: .82rem; color: var(--tenue); border-top: 1px dashed var(--border-color); padding-top: 8px; }
+  .stock { font-size: .8rem; }
+  .tarjeta .ver { align-self: flex-start; border: 0; background: none; color: var(--link-color); font: inherit; font-size: .85rem; cursor: pointer; padding: 0; }
+  .tarjeta .ver:hover { color: var(--link-hover); text-decoration: underline; }
+  /* cómo evoluciona en la piel */
+  .piel summary { cursor: pointer; font-size: .84rem; color: var(--link-color); }
+  .piel-barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sidebar-bg); margin: 10px 0 3px; }
+  .piel-barra span { background: var(--heading-color); }
+  .piel-barra span:nth-child(1) { opacity: .35; } .piel-barra span:nth-child(2) { opacity: .65; }
+  .piel-esc { display: flex; justify-content: space-between; font-size: .7rem; color: var(--tenue); }
+  .piel-cols { display: grid; gap: 8px; font-size: .78rem; margin-top: 8px; }
+  .piel-cols b { display: block; color: var(--heading-color); font-size: .74rem; }
+
+  /* armario por estación */
+  .armario { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  .prenda { border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); padding: 8px; font: inherit; text-align: left; color: var(--text-color); cursor: pointer; }
+  .prenda:hover { border-color: var(--link-color); }
+  .prenda .aura { height: 44px; margin-bottom: 6px; }
+  .prenda b { display: block; font-size: .86rem; color: var(--heading-color); line-height: 1.2; }
+  .prenda small { color: var(--tenue); font-size: .74rem; }
+  .prenda .est { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--tenue); }
+  .transicion small { display: block; font-size: 1rem; letter-spacing: 0; font-weight: 600; color: var(--link-color); margin-top: 4px; }
+  .compartir .aviso { font-size: .84rem; color: var(--ok-tx); }
+  .nota { font-size: .8rem; color: var(--tenue); margin-top: 12px; }
+  .vacio { padding: 20px 0; color: var(--tenue); }
+  .cargando { text-align: center; padding: 40px 0; color: var(--tenue); }
+
+  @media (max-width: 700px) {
+    .topbar-simple { padding: 0 16px; }
+    main { padding: 28px 16px 70px; }
+    h1 { font-size: 1.9rem; }
+    .panel { padding: 20px 16px; }
+    .opciones { grid-template-columns: 1fr 1fr; }
+    .armario { grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .opcion { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="red" aria-hidden="true"></canvas>
+<div id="tip"></div>
+
+<nav class="topbar-simple">
+  <a href="index.html" class="back-btn"><i class="fas fa-arrow-left"></i> Volver al CV</a>
+  <div style="font-weight:600;color:var(--heading-color);flex:1;text-align:center;padding:0 20px;">Lucio L. Garcia</div>
+  <button id="theme-toggle" class="top-btn" title="Cambiar tema"><i class="fas fa-moon" id="theme-icon"></i></button>
+</nav>
+
+<main>
+  <header>
+    <h1>Encontrá tu perfume</h1>
+    <p class="bajada">Un recomendador hecho con lo que votan miles de personas: qué perfumes se parecen entre sí y a qué huelen.
+      Respondé unas preguntas o contanos uno que te guste.</p>
+  </header>
+
+  <div class="modos" role="tablist">
+    <button role="tab" aria-selected="true" data-modo="quiz">Paso a paso</button>
+    <button role="tab" aria-selected="false" data-modo="semilla">Tengo un perfume</button>
+  </div>
+
+  <section id="cargando" class="panel cargando"><i class="fas fa-spinner fa-spin"></i> Cargando 21.305 perfumes…</section>
+
+  <!-- PASO A PASO -->
+  <section id="modo-quiz" class="oculto">
+    <div class="panel" id="quiz">
+      <div class="progreso" id="progreso"></div>
+      <div class="pregunta-n" id="pregunta-n"></div>
+      <h2 id="pregunta"></h2>
+      <div class="opciones" id="opciones"></div>
+      <div class="acciones">
+        <button class="btn sec" id="q-atras"><i class="fas fa-arrow-left"></i> Volver atrás</button>
+        <button class="btn" id="q-sig">Seleccionar</button>
+        <button class="btn sec" id="q-reiniciar"><i class="fas fa-rotate-left"></i> Reiniciar</button>
+      </div>
+    </div>
+    <div class="panel oculto" id="quiz-res">
+      <div class="transicion" id="transicion"></div>
+      <div class="filtros" id="quiz-filtros"></div>
+      <div class="resultados" id="quiz-lista"></div>
+      <div class="acciones compartir" style="margin-top:18px">
+        <button class="btn sec" id="q-volver"><i class="fas fa-rotate-left"></i> Empezar de nuevo</button>
+        <button class="btn sec" data-compartir="link" data-de="quiz"><i class="fas fa-link"></i> Copiar link</button>
+        <button class="btn sec" data-compartir="img" data-de="quiz"><i class="fas fa-image"></i> Descargar imagen</button>
+        <span class="aviso"></span>
+      </div>
+      <p class="nota">Stock ilustrativo: las ubicaciones son de ejemplo.</p>
+    </div>
+  </section>
+
+  <!-- TENGO UN PERFUME -->
+  <section id="modo-semilla" class="oculto">
+    <div class="panel">
+      <h2>¿Qué perfume te gusta?</h2>
+      <div class="buscador">
+        <i class="fas fa-magnifying-glass"></i>
+        <input id="buscar" type="search" autocomplete="off" placeholder="Escribí un perfume o una casa: Good Girl, Sauvage, Light Blue…" aria-label="Buscar perfume">
+        <div class="sugerencias oculto" id="sugerencias"></div>
+      </div>
+      <div class="semillas" id="semillas"></div>
+      <p class="nota">Podés sumar hasta tres: se buscan los que se parecen a todos.</p>
+    </div>
+    <div class="panel oculto" id="sem-res">
+      <div class="filtros" id="sem-filtros"></div>
+      <div class="resultados" id="sem-lista"></div>
+      <div class="acciones compartir" style="margin-top:16px"><button class="btn sec oculto" id="sem-mas">Mostrar más</button>
+        <button class="btn sec" data-compartir="link" data-de="semilla"><i class="fas fa-link"></i> Copiar link</button>
+        <button class="btn sec" data-compartir="img" data-de="semilla"><i class="fas fa-image"></i> Descargar imagen</button>
+        <span class="aviso"></span></div>
+      <p class="nota">Stock ilustrativo: las ubicaciones son de ejemplo.</p>
+    </div>
+    <div class="panel oculto" id="sem-armario"></div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  /* ---------------------------------------------------------------- tema */
+  const ico = document.getElementById("theme-icon");
+  const ponerTema = t => {
+    if (t === "dark") { document.body.setAttribute("data-theme", "dark"); ico.classList.replace("fa-moon", "fa-sun"); }
+    else { document.body.removeAttribute("data-theme"); ico.classList.replace("fa-sun", "fa-moon"); }
+  };
+  let tema = "light";
+  try { tema = localStorage.getItem("theme") || "light"; } catch (e) {}
+  ponerTema(tema);
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    tema = tema === "dark" ? "light" : "dark"; ponerTema(tema);
+    try { localStorage.setItem("theme", tema); } catch (e) {}
+  });
+
+  /* ---------------------------------------------------------------- utilidades */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const fmt = n => n.toLocaleString("es-UY");
+  // colores de las 11 familias (los mismos tonos del mapa)
+  const COL_FAM = ["#d4b46c","#d48dab","#e0998d","#c5a689","#9dc392","#dba87d","#84c29c","#7fb0d1","#b096cc","#c7af7b","#a07c64","#8f97a6"];
+
+  let D = null, N = 0, NOMBRE_N = [];
+
+  /* ---------------------------------------------------------------- stock ilustrativo */
+  // Lugares de ejemplo; el azar sale del id, así cada perfume muestra siempre los mismos.
+  const LUGARES = [
+    ["Pocitos","Montevideo"],["Punta Carretas","Montevideo"],["Centro","Montevideo"],["Cordón","Montevideo"],
+    ["Malvín","Montevideo"],["Carrasco","Montevideo"],["Buceo","Montevideo"],["Parque Rodó","Montevideo"],
+    ["Tres Cruces","Montevideo"],["Prado","Montevideo"],["Ciudad de la Costa","Canelones"],["Las Piedras","Canelones"],
+    ["Pando","Canelones"],["Punta del Este","Maldonado"],["Maldonado","Maldonado"],["Piriápolis","Maldonado"],
+    ["Colonia del Sacramento","Colonia"],["Carmelo","Colonia"],["Salto","Salto"],["Paysandú","Paysandú"],
+    ["Rivera","Rivera"],["Tacuarembó","Tacuarembó"],["Rocha","Rocha"],["La Paloma","Rocha"],["Florida","Florida"],
+    ["Durazno","Durazno"],["Mercedes","Soriano"],["San José de Mayo","San José"],["Minas","Lavalleja"],
+    ["Artigas","Artigas"],["Melo","Cerro Largo"],["Treinta y Tres","Treinta y Tres"],["Trinidad","Flores"],["Fray Bentos","Río Negro"]];
+  const DEPTOS = [...new Set(LUGARES.map(l => l[1]))].sort((a, b) => a.localeCompare(b, "es"));
+  function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const stockCache = new Map();
+  function stock(i) {
+    if (!D.farm[i]) return [];
+    if (stockCache.has(i)) return stockCache.get(i);
+    let h = hash(D.id[i]); const n = 1 + (h % 3), out = new Set();
+    for (let k = 0; out.size < n && k < 12; k++) {
+      h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+      // la mitad de las veces Montevideo, como la gente
+      const idx = (h % 2 === 0) ? (h >>> 3) % 10 : 10 + (h >>> 3) % (LUGARES.length - 10);
+      out.add(idx);
+    }
+    const r = [...out].map(k => LUGARES[k]); stockCache.set(i, r); return r;
+  }
+
+  /* ---------------------------------------------------------------- tarjetas */
+  const PRECIO_TXT = ["muy accesible", "accesible", "precio medio", "caro", "muy caro"];
+  const genero3 = i => {                    // [femenino, unisex, masculino] de 0 a 1
+    const g = D.genero[i]; if (!g) return [1/3, 1/3, 1/3];
+    const t = g.reduce((a, b) => a + (b || 0), 0) || 1;
+    return [(g[0] + g[1] / 2) / t, (g[2] + g[1] / 2 + g[3] / 2) / t, (g[4] + g[3] / 2) / t];
+  };
+  function porque(r, semilla) {
+    const [j, , tipo, nv, pct, via] = r;
+    const s = semilla != null ? `«${esc(D.nombre[semilla])}»` : "tu elección";
+    if (tipo === "v") return `${fmt(nv)} ${nv === 1 ? "persona votó" : "personas votaron"} si se parece a ${s}: el ${pct} % dijo que sí.`;
+    if (tipo === "o") return `Comparte notas con ${s}.`;
+    return `Tiene un perfil olfativo parecido a ${s}.`;
+  }
+  /* Aura: manchas de acuarela con las familias que más pesan. Las posiciones salen de una semilla
+     (el id del perfume), así cada uno tiene siempre la misma. */
+  function capasAura(fam, sem) {
+    const top = fam.map((v, k) => [k, v]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    if (!top.length) top.push([8, 1]);
+    const tot = top.reduce((a, x) => a + x[1], 0);
+    let h = hash(String(sem));
+    return top.map(([k, v]) => { h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0;
+      return { col: COL_FAM[k], x: 15 + h % 70, y: 15 + (h >>> 8) % 70, r: 35 + 55 * v / tot }; });
+  }
+  const auraCSS = (fam, sem) => { const c = capasAura(fam, sem);
+    return c.map(a => `radial-gradient(circle at ${a.x}% ${a.y}%, ${a.col} 0%, ${a.col}00 ${a.r}%)`).join(",") + `,${c[0].col}55`; };
+  const aura = i => `<div class="aura"><i style="background:${auraCSS(D.fam[i] || [], D.id[i])}"></i></div>`;
+  function auraCaja(i) {
+    // al pasar el mouse por el aura: la distribución de familias, de mayor a menor
+    const fam = D.fam[i] || [], tot = fam.reduce((a, b) => a + b, 0) || 1;
+    const dist = fam.map((v, k) => [k, Math.round(v / tot * 100)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])
+      .map(([k, pc]) => `<div class="dist-fila"><span class="punto" style="background:${COL_FAM[k]}"></span>${esc(D.familias[k])}
+        <span class="dist-pista"><span style="width:${pc}%;background:${COL_FAM[k]}"></span></span><b>${pc} %</b></div>`).join("");
+    return `<div class="aura-caja" tabindex="0" aria-label="Distribución de aromas">${aura(i)}
+      <div class="dist"><div class="dist-tit">Distribución de aromas</div>${dist}</div></div>`;
+  }
+  /* Cómo evoluciona en la piel: notas de salida, corazón y fondo, y una barra con lo que dura según
+     los votos de longevidad (escasa, débil, moderada, duradera, muy duradera → horas típicas). */
+  const HORAS = [0.5, 2, 4.5, 9, 13];
+  function piel(i) {
+    const pir = D.pir[i] || [[], [], [], []], nombres = a => a.map(k => esc(D.notas[k])).join(", ");
+    const cols = (pir[0].length || pir[1].length || pir[2].length)
+      ? [["Salida", pir[0]], ["Corazón", pir[1]], ["Fondo", pir[2]]] : pir[3].length ? [["Notas", pir[3]]] : [];
+    const l = D.long[i], t = l ? l.reduce((a, b) => a + (b || 0), 0) : 0;
+    const h = t ? l.reduce((a, b, k) => a + (b || 0) * HORAS[k], 0) / t : null;
+    if (!cols.length && h == null) return "";
+    let barra = "";
+    if (h != null) {
+      // la salida dura poco; el corazón, un tercio; el resto es fondo. La escala va de 0 a 14 horas.
+      const s = Math.min(.5, h * .1), c = h * .35, pc = x => (x / 14 * 100).toFixed(1) + "%", hr = Math.round(h);
+      barra = `<div class="piel-barra"><span style="width:${pc(s)}" title="salida"></span><span style="width:${pc(c)}" title="corazón"></span><span style="width:${pc(h - s - c)}" title="fondo"></span></div>
+        <div class="piel-esc"><span>0 h</span><span>Dura ${hr <= 1 ? "alrededor de una hora" : `unas ${hr} horas`}</span><span>14 h</span></div>`;
+    }
+    return `<details class="piel"><summary>Cómo evoluciona en la piel</summary>${barra}
+      <div class="piel-cols" style="grid-template-columns:repeat(${cols.length || 1},1fr)">${cols.map(([n, a]) => `<div><b>${n}</b>${nombres(a) || "—"}</div>`).join("")}</div></details>`;
+  }
+  const cabeza = i => `<div><h3>${esc(D.nombre[i])}</h3><div class="casa">${esc(D.casas[D.casa[i]])}${D.anio[i] ? " · " + D.anio[i] : ""}</div></div>
+    <div class="chips">${D.farm[i] ? `<span class="badge cat">En farmacia</span>` : ""}${(D.ac[i] || []).map(a => `<span class="chip">${esc(D.acordes[a].toLowerCase())}</span>`).join("")}</div>`;
+  function datos(i) {
+    const p = D.precio[i];
+    const precio = p == null ? "" : `<span title="${PRECIO_TXT[Math.min(4, Math.max(0, Math.round(p) - 1))]}">${"$".repeat(Math.min(5, Math.max(1, Math.round(p))))}</span>`;
+    return `<div class="datos">${D.rating[i] ? `<span><i class="fas fa-star" style="color:var(--brillo)"></i> ${D.rating[i].toFixed(2)} <small>(${fmt(D.votos[i])} votos)</small></span>` : ""}${precio}</div>`;
+  }
+  function tarjeta(i, motivo) {
+    const st = stock(i);
+    const stockTxt = st.length ? `<div class="stock"><i class="fas fa-location-dot"></i> Hay stock en: ${st.map(l => l[0] === l[1] ? esc(l[0]) : `${esc(l[0])} (${esc(l[1])})`).join(" · ")}</div>` : "";
+    return `<article class="tarjeta" data-i="${i}">
+      ${auraCaja(i)}${cabeza(i)}${datos(i)}
+      ${stockTxt}
+      ${motivo ? `<div class="porque">${motivo}</div>` : ""}
+      ${piel(i)}
+      <button class="ver" data-ver="${i}">Ver parecidos a este <i class="fas fa-arrow-right"></i></button>
+    </article>`;
+  }
+  // "Ver parecidos a este": pasa al modo semilla con ese perfume
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-ver]"); if (!b) return;
+    semillas = [+b.dataset.ver]; mostrarModo("semilla"); dibujarSemillas(); recomendar();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  /* ---------------------------------------------------------------- filtros comunes */
+  function filtrosHTML(pref, opciones) {
+    const seg = (nombre, items, val) => `<span class="seg" data-f="${nombre}">${items.map(([v, t]) =>
+      `<button type="button" data-v="${v}" aria-pressed="${v === val}">${t}</button>`).join("")}</span>`;
+    let h = `<label>${seg("donde", [["todo", "Todos"], ["farm", "En farmacia"]], opciones.donde)}</label>`;
+    if (opciones.conGenero) h += `<label>${seg("genero", [["x", "Cualquiera"], ["0", "Femenino"], ["1", "Unisex"], ["2", "Masculino"]], opciones.genero)}</label>`;
+    h += `<label>Precio hasta <select data-f="precio"><option value="5">sin límite</option><option value="2.5">accesible</option><option value="3.5">medio</option></select></label>`;
+    h += `<label>Stock en <select data-f="depto"><option value="">todo el país</option>${DEPTOS.map(d => `<option>${esc(d)}</option>`).join("")}</select></label>`;
+    if (opciones.conOrden) h += `<label>Ordenar por <select data-f="orden"><option value="parecido">más parecido</option><option value="rating">mejor puntuado</option><option value="precio">más accesible</option><option value="anio">más nuevo</option></select></label>
+      <label><input type="checkbox" data-f="otra"> Otra casa</label>`;
+    const cont = $(pref); cont.innerHTML = h;
+    return cont;
+  }
+  function leerFiltros(cont, f) {
+    if (cont.dataset.escucha) return;   // el contenedor se reusa: los listeners van una sola vez
+    cont.dataset.escucha = "1";
+    cont.addEventListener("click", e => {
+      const b = e.target.closest(".seg button"); if (!b) return;
+      const s = b.parentElement; for (const o of s.children) o.setAttribute("aria-pressed", o === b);
+      f[s.dataset.f] = b.dataset.v; f.cambio();
+    });
+    cont.addEventListener("change", e => {
+      const el = e.target; if (!el.dataset.f) return;
+      f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; f.cambio();
+    });
+  }
+  function pasa(i, f) {
+    if (f.donde === "farm" && !D.farm[i]) return false;
+    if (+f.precio < 5 && D.precio[i] != null && D.precio[i] > +f.precio) return false;
+    if (f.depto && !stock(i).some(l => l[1] === f.depto)) return false;
+    if (f.genero && f.genero !== "x" && genero3(i)[+f.genero] < 0.35) return false;
+    return true;
+  }
+
+  /* ---------------------------------------------------------------- modo semilla */
+  let semillas = [];
+  const fSem = { donde: "todo", genero: "x", precio: "5", depto: "", orden: "parecido", otra: false, cambio: () => recomendar() };
+  let mostrar = 5;
+  function dibujarSemillas() {
+    $("semillas").innerHTML = semillas.map(i => `<span class="semilla">${esc(D.nombre[i])} <small>· ${esc(D.casas[D.casa[i]])}</small>
+      <button data-quitar="${i}" aria-label="Quitar">✕</button></span>`).join("");
+  }
+  $("semillas").addEventListener("click", e => {
+    const b = e.target.closest("[data-quitar]"); if (!b) return;
+    semillas = semillas.filter(i => i !== +b.dataset.quitar); dibujarSemillas(); recomendar();
+  });
+  function candidatos() {
+    // Puntaje de cada candidato: el de la lista de su semilla (votados > notas > perfil, ver el
+    // script). Se juntan la lista general y la de farmacia para que el filtro tenga de dónde elegir.
+    // Con varias semillas, primero los que aparecen cerca de más semillas; después, el mejor puntaje.
+    const puntos = new Map(), motivo = new Map(), cuantas = new Map();
+    for (const s of semillas) {
+      const vistos = new Set();
+      for (const r of [...D.vec[s], ...D.vec_farm[s]]) {
+        const j = r[0]; if (semillas.includes(j) || vistos.has(j)) continue; vistos.add(j);
+        cuantas.set(j, (cuantas.get(j) || 0) + 1);
+        if (!puntos.has(j) || r[1] > puntos.get(j)) { puntos.set(j, r[1]); motivo.set(j, { r, s }); }
+      }
+    }
+    for (const [j, v] of puntos) puntos.set(j, cuantas.get(j) * 10000 + v);
+    return { puntos, motivo };
+  }
+  /* Armario por estación: entre los 20 más parecidos, el que más se usa en cada época en proporción
+     a las otras tres. Cuatro distintos. */
+  const EST = ["Invierno", "Primavera", "Verano", "Otoño"];
+  function armario(cands) {
+    const usados = new Set(), out = [];
+    for (let s = 0; s < 4; s++) {
+      let mejor = -1, m = -1;
+      for (const j of cands.slice(0, 20)) {
+        if (usados.has(j)) continue;
+        const u = D.uso[j] || [], t = (u[0] || 0) + (u[1] || 0) + (u[2] || 0) + (u[3] || 0); if (!t) continue;
+        if ((u[s] || 0) / t > m) { m = (u[s] || 0) / t; mejor = j; }
+      }
+      if (mejor >= 0) { usados.add(mejor); out.push([s, mejor]); }
+    }
+    return out;
+  }
+  function dibujarArmario(cands) {
+    const a = armario(cands), box = $("sem-armario");
+    box.classList.toggle("oculto", a.length < 4);
+    box.innerHTML = `<h2>Tu armario por estación</h2><p style="font-size:.9rem">Uno para cada época del año, entre los más parecidos a ${semillas.length > 1 ? "tus elegidos" : `«${esc(D.nombre[semillas[0]])}»`}.</p>
+      <div class="armario">${a.map(([s, j]) => `<button class="prenda" data-ver="${j}"><span class="est">${EST[s]}</span>${aura(j)}
+        <b>${esc(D.nombre[j])}</b><small>${esc(D.casas[D.casa[j]])}</small></button>`).join("")}</div>`;
+  }
+  function recomendar() {
+    ponerHash(semillas.length ? "s=" + semillas.map(i => D.id[i]).join(".") : "");
+    if (!semillas.length) { $("sem-res").classList.add("oculto"); $("sem-armario").classList.add("oculto"); red.resaltar([], []); return; }
+    $("sem-res").classList.remove("oculto");
+    if (!D.vec) { $("sem-lista").innerHTML = `<div class="cargando"><i class="fas fa-spinner fa-spin"></i> Buscando parecidos…</div>`; return; }
+    const { puntos, motivo } = candidatos();
+    const casasSem = new Set(semillas.map(s => D.casa[s]));
+    let lista = [...puntos.keys()].filter(j => pasa(j, fSem) && !(fSem.otra && casasSem.has(D.casa[j])));
+    const clave = {
+      parecido: j => -puntos.get(j), rating: j => -(D.rating[j] || 0),
+      precio: j => D.precio[j] == null ? 9 : D.precio[j], anio: j => -(D.anio[j] || 0)
+    }[fSem.orden];
+    dibujarArmario([...lista].sort((a, b) => puntos.get(b) - puntos.get(a)));
+    lista.sort((a, b) => clave(a) - clave(b) || puntos.get(b) - puntos.get(a));
+    const total = lista.length; lista = lista.slice(0, mostrar);
+    compartible.semilla = { lista, titulo: `Parecidos a ${D.nombre[semillas[0]]}`, sub: semillas.length > 1 ? `y a ${semillas.slice(1).map(s => D.nombre[s]).join(" y ")}` : D.casas[D.casa[semillas[0]]] };
+    $("sem-lista").innerHTML = lista.length ? lista.map(j => { const m = motivo.get(j); return tarjeta(j, porque(m.r, m.s)); }).join("")
+      : `<div class="vacio">No quedó ninguno con esos filtros. Probá sacar alguno.</div>`;
+    $("sem-mas").classList.toggle("oculto", total <= mostrar || mostrar >= 15);
+    red.resaltar(semillas, lista);
+  }
+  $("sem-mas").addEventListener("click", () => { mostrar = 15; recomendar(); });
+
+  // autocompletado
+  let sugeridos = [], activa = -1;
+  function buscar(q) {
+    q = norm(q.trim()); if (q.length < 2) return [];
+    const partes = q.split(/\s+/), res = [];
+    for (let i = 0; i < N; i++) {
+      const t = NOMBRE_N[i];
+      if (partes.every(p => t.includes(p))) res.push(i);
+    }
+    // primero los que empiezan con lo escrito, después los más votados
+    return res.sort((a, b) => (NOMBRE_N[b].startsWith(q) - NOMBRE_N[a].startsWith(q)) || (D.votos[b] - D.votos[a])).slice(0, 8);
+  }
+  function mostrarSug() {
+    const box = $("sugerencias");
+    if (!sugeridos.length) { box.classList.add("oculto"); return; }
+    box.innerHTML = sugeridos.map((i, k) => `<button data-sug="${i}" class="${k === activa ? "activa" : ""}">${esc(D.nombre[i])}
+      <small>· ${esc(D.casas[D.casa[i]])}${D.anio[i] ? " · " + D.anio[i] : ""}</small></button>`).join("");
+    box.classList.remove("oculto");
+  }
+  function elegir(i) {
+    if (!semillas.includes(i)) semillas = [...semillas, i].slice(-3);
+    $("buscar").value = ""; sugeridos = []; mostrarSug(); mostrar = 5; dibujarSemillas(); recomendar();
+  }
+  $("buscar").addEventListener("input", e => { sugeridos = buscar(e.target.value); activa = -1; mostrarSug(); });
+  $("buscar").addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { activa = Math.min(sugeridos.length - 1, activa + 1); mostrarSug(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { activa = Math.max(0, activa - 1); mostrarSug(); e.preventDefault(); }
+    else if (e.key === "Enter" && sugeridos.length) elegir(sugeridos[Math.max(0, activa)]);
+    else if (e.key === "Escape") { sugeridos = []; mostrarSug(); }
+  });
+  $("sugerencias").addEventListener("mousedown", e => { const b = e.target.closest("[data-sug]"); if (b) { e.preventDefault(); elegir(+b.dataset.sug); } });
+  $("buscar").addEventListener("blur", () => setTimeout(() => { sugeridos = []; mostrarSug(); }, 150));
+
+  /* ---------------------------------------------------------------- paso a paso */
+  const PREGUNTAS = [
+    { id: "para", t: "¿Es para vos o para regalar?", ops: [["vos", "Para mí"], ["regalo", "Para regalar", "te mostramos primero los que están en farmacia"]] },
+    { id: "genero", t: "¿Para quién es?", tr: "¿Qué estilo busca?", ops: [["0", "Femenino"], ["2", "Masculino"], ["1", "Sin género", "unisex"], ["x", "Me da igual"]] },
+    { id: "estacion", t: "¿En qué época lo vas a usar más?", tr: "¿En qué época lo va a usar más?", ops: [["0", "Invierno"], ["1", "Primavera"], ["2", "Verano"], ["3", "Otoño"], ["x", "Todo el año"]] },
+    { id: "momento", t: "¿De día o de noche?", ops: [["4", "De día"], ["5", "De noche"], ["x", "Las dos"]] },
+    { id: "familias", t: "¿Qué aromas te atraen?", tr: "¿Qué aromas le gustan?", sub: "Elegí hasta tres.", multi: 3, ops: null },
+    { id: "casa", t: "¿Tenés alguna casa preferida?", tr: "¿Tiene alguna casa preferida?", sub: "Muchas casas tienen una firma: un aroma que usan mucho más que el resto.", ops: null },
+    { id: "intensidad", t: "¿Cuánto querés que se note?", ops: [["0.4", "Suave y cercano", "casi solo para quien lo usa"], ["1.1", "Equilibrado", "se nota sin invadir"], ["2", "Que deje estela", "que lo sientan al pasar"]] },
+    { id: "precio", t: "¿Qué presupuesto tenés?", ops: [["2.5", "Accesible"], ["3.5", "Intermedio"], ["5", "Sin límite"]] },
+  ];
+  let paso = 0; const resp = {};
+
+  /* Casas con firma: el rasgo que más las distingue sale del análisis de la página de Perfumes
+     (cuántas veces más que el promedio usan una nota o un acorde). */
+  const FIRMAS = ["Chanel", "Dior", "Giorgio Armani", "Yves Saint Laurent", "Carolina Herrera", "Lancôme",
+                  "Jean Paul Gaultier", "Tom Ford", "Rabanne", "Dolce&Gabbana", "Valentino", "Antonio Banderas",
+                  "Guerlain", "Mugler", "Narciso Rodriguez", "Creed", "Elizabeth Arden", "Montale", "Nina Ricci", "Shakira"];
+  let CASAS_FIRMA = [];
+  const perfilCasa = new Map();
+  function armarCasasFirma(analisis) {
+    const idx = new Map(D.casas.map((c, k) => [c, k]));
+    CASAS_FIRMA = FIRMAS.filter(c => idx.has(c) && analisis && analisis.casas[c]).map(c => {
+      // los dos rasgos que más la distinguen; el segundo, solo si no repite palabra
+      const [r1, r2] = analisis.casas[c].rasgos.map(x => x[0].split(":")[1]);
+      let firma = r1;
+      if (r2 && !r2.split(" ").some(w => r1.split(" ").includes(w))) firma += ` y ${r2}`;
+      return { i: idx.get(c), nombre: c, firma };
+    });
+  }
+  // perfil medio de familias de una casa (para premiar perfumes de otras casas con el mismo estilo)
+  function perfilDe(c) {
+    if (!perfilCasa.has(c)) {
+      const v = new Array(D.familias.length).fill(0);
+      for (let i = 0; i < N; i++) if (D.casa[i] === c) D.fam[i].forEach((x, k) => v[k] += x);
+      perfilCasa.set(c, v);
+    }
+    return perfilCasa.get(c);
+  }
+  const coseno = (a, b) => { let s = 0, na = 0, nb = 0; for (let k = 0; k < a.length; k++) { s += a[k] * b[k]; na += a[k] * a[k]; nb += b[k] * b[k]; } return na && nb ? s / Math.sqrt(na * nb) : 0; };
+  function opcionesDe(p) {
+    if (p.ops) return p.ops;
+    if (p.id === "casa") return [...CASAS_FIRMA.map(c => [String(c.i), c.nombre, c.firma]), ["x", "Ninguna en particular"]];
+    return D.familias.map((f, k) => [String(k), f]);
+  }
+  function dibujarPaso() {
+    const p = PREGUNTAS[paso], ops = opcionesDe(p), v = resp[p.id];
+    $("progreso").innerHTML = PREGUNTAS.map((_, k) => `<i class="${k <= paso ? "hecho" : ""}"></i>`).join("");
+    $("pregunta-n").textContent = `Pregunta ${paso + 1} de ${PREGUNTAS.length}`;
+    $("pregunta").innerHTML = esc(resp.para === "regalo" && p.tr ? p.tr : p.t) + (p.sub ? ` <small style="font-size:.9rem;font-weight:400;color:var(--tenue)">${esc(p.sub)}</small>` : "");
+    $("opciones").innerHTML = ops.map(([val, txt, sub], k) => {
+      const on = p.multi ? (v || []).includes(val) : v === val;
+      // las familias llevan su color; el resto, solo texto
+      const punto = p.id === "familias" ? `<span class="punto" style="background:${COL_FAM[k]}"></span>` : "";
+      return `<button class="opcion" data-val="${val}" aria-pressed="${on}">${punto}
+        <span>${esc(txt)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+    }).join("");
+    $("q-atras").disabled = paso === 0;
+    $("q-sig").disabled = p.multi ? false : v == null;
+    $("q-sig").textContent = paso === PREGUNTAS.length - 1 ? "Ver resultados" : (p.multi && !(v || []).length ? "Sorprendeme" : "Seleccionar");
+    red.filtrar(puntajeQuiz, paso);
+  }
+  $("opciones").addEventListener("click", e => {
+    const b = e.target.closest(".opcion"); if (!b) return;
+    const p = PREGUNTAS[paso], val = b.dataset.val;
+    if (p.multi) {
+      const a = resp[p.id] || [];
+      resp[p.id] = a.includes(val) ? a.filter(x => x !== val) : [...a, val].slice(-p.multi);
+      dibujarPaso();
+    } else { resp[p.id] = val; dibujarPaso(); setTimeout(siguiente, 220); }
+  });
+  function siguiente() {
+    if (paso < PREGUNTAS.length - 1) { paso++; dibujarPaso(); } else resultadosQuiz();
+  }
+  $("q-sig").addEventListener("click", siguiente);
+  $("q-atras").addEventListener("click", () => { if (paso > 0) { paso--; dibujarPaso(); } });
+  const reiniciar = () => { ponerHash(""); red.enfocar([]); paso = 0; for (const k in resp) delete resp[k]; $("quiz").classList.remove("oculto"); $("quiz-res").classList.add("oculto"); dibujarPaso(); };
+  $("q-reiniciar").addEventListener("click", reiniciar);
+  $("q-volver").addEventListener("click", reiniciar);
+
+  // Universo del paso a paso: perfumes conocidos (100 votos o más) o en farmacia, sin mists para pelo o cuerpo
+  const MIST = /hair mist|body mist|body spray|hair perfume|hair fragrance|body splash|brume|cheveux|hair & body|hair and body|hair parfum|hair spray/i;
+  const enUniverso = i => (D.votos[i] >= 100 || D.farm[i]) && !MIST.test(D.nombre[i]);
+  const esperado = (dist) => { if (!dist) return null; const t = dist.reduce((a, b) => a + (b || 0), 0); return t ? dist.reduce((a, b, k) => a + k * (b || 0), 0) / t : null; };
+  /* Puntaje de un perfume con las respuestas hasta el paso `hasta` (incluido). Devuelve -1 si no
+     pasa un filtro duro (género o presupuesto). Cada respuesta suma algo entre 0 y 1, con peso. */
+  function puntajeQuiz(i, hasta = PREGUNTAS.length - 1) {
+    let s = 0, w = 0;
+    const r = k => PREGUNTAS.findIndex(p => p.id === k) <= hasta ? resp[k] : undefined;
+    const g = r("genero");
+    if (g != null && g !== "x") { const v = genero3(i)[+g]; if (v < 0.35) return -1; s += v; w += 1; }
+    const est = r("estacion"), uso = D.uso[i] || [];
+    if (est != null && est !== "x") { s += 2 * (uso[+est] || 0) / 100; w += 2; }
+    const mom = r("momento");
+    if (mom != null && mom !== "x") { s += (uso[+mom] || 0) / 100; w += 1; }
+    const fam = r("familias");
+    if (fam && fam.length) { const f = D.fam[i] || []; const tot = f.reduce((a, b) => a + b, 0) || 1;
+      s += 3 * Math.min(1, fam.reduce((a, k) => a + (f[+k] || 0), 0) / tot * 1.6); w += 3; }
+    const casa = r("casa");
+    if (casa != null && casa !== "x") { s += 2 * (D.casa[i] === +casa ? 1 : 0.6 * coseno(D.fam[i], perfilDe(+casa))); w += 2; }
+    const int = r("intensidad");
+    if (int != null) { const e = esperado(D.estela[i]); if (e != null) { s += 1 - Math.min(1, Math.abs(e - +int) / 2); w += 1; } }
+    const pr = r("precio");
+    if (pr != null && +pr < 5 && D.precio[i] != null && D.precio[i] > +pr) return -1;
+    const q = 0.6 * Math.max(0, Math.min(1, ((D.rating[i] || 3) - 3) / 1.5)) + 0.4 * Math.min(1, Math.log10((D.votos[i] || 1)) / 4);
+    return (w ? s / w : 0.5) * (0.75 + 0.25 * q);
+  }
+  const fQuiz = { donde: "todo", precio: "5", depto: "", cambio: () => listaQuiz() };
+  function resultadosQuiz() {
+    $("quiz").classList.add("oculto"); $("quiz-res").classList.remove("oculto");
+    $("transicion").classList.remove("oculto");
+    fQuiz.donde = resp.para === "regalo" ? "farm" : "todo";   // para regalar: lo que se consigue
+    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde }), fQuiz);
+    $("quiz-filtros").querySelector('[data-f="precio"]').closest("label").classList.add("oculto");
+    listaQuiz();
+  }
+  function listaQuiz() {
+    const orden = [];
+    for (let i = 0; i < N; i++) {
+      if (!enUniverso(i) || !pasa(i, fQuiz)) continue;
+      const p = puntajeQuiz(i); if (p > 0) orden.push([i, p]);
+    }
+    orden.sort((a, b) => b[1] - a[1]);
+    // como mucho dos por casa, para que no salgan seis ediciones del mismo perfume
+    const porCasa = new Map(), lista = [];
+    for (const [i] of orden) {
+      const c = D.casa[i], n = porCasa.get(c) || 0; if (n >= (resp.casa && +resp.casa === c ? 3 : 2)) continue;
+      porCasa.set(c, n + 1); lista.push(i); if (lista.length === 6) break;
+    }
+    const lista_y = a => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : (a[0] || "");
+    const motivo = i => {
+      // para cuándo: época y momento del día que eligió
+      const cuando = [];
+      if (resp.estacion && resp.estacion !== "x") cuando.push(["invierno", "primavera", "verano", "otoño"][+resp.estacion]);
+      if (resp.momento && resp.momento !== "x") cuando.push(resp.momento === "4" ? "el día" : "la noche");
+      // aromas: solo los elegidos que de verdad pesan en este perfume (10 % o más)
+      const f = D.fam[i] || [], tot = f.reduce((a, b) => a + b, 0) || 1;
+      const aromas = (resp.familias || []).filter(k => f[+k] / tot >= 0.1).map(k => D.familias[+k].toLowerCase());
+      let txt = "";
+      if (cuando.length) txt = `Los usuarios lo recomiendan para ${lista_y(cuando)}` + (aromas.length ? ` y lo describen como ${lista_y(aromas)}.` : ".");
+      else if (aromas.length) txt = `Los usuarios lo describen como ${lista_y(aromas)}.`;
+      if (resp.casa && resp.casa !== "x" && D.casa[i] !== +resp.casa) txt += ` Tiene un estilo parecido a ${D.casas[+resp.casa]}.`;
+      return txt.trim();
+    };
+    $("quiz-lista").innerHTML = lista.length ? lista.map(i => tarjeta(i, motivo(i))).join("")
+      : `<div class="vacio">No encontramos uno que cumpla todo. Probá con menos filtros o empezá de nuevo.</div>`;
+    // tu constelación: la red se acerca a los resultados y los une
+    const nombre = lista.length ? nombreConstelacion(lista) : "";
+    $("transicion").innerHTML = lista.length ? `Tu constelación<small>${esc(nombre)}</small>` : "";
+    compartible.quiz = { lista, titulo: nombre, sub: resp.para === "regalo" ? "Ideas para regalar" : "Mis perfumes" };
+    ponerHash("q=" + PREGUNTAS.filter(p => resp[p.id] != null).map(p => p.id + ":" + [].concat(resp[p.id]).join(".")).join(","));
+    red.resaltar([], lista); red.enfocar(lista, nombre);
+  }
+
+  /* ---------------------------------------------------------------- constelación */
+  // Nombre a partir de las dos familias que más pesan en el promedio de los resultados
+  const ADJ = { "Cítrico": "cítrica", "Floral": "floral", "Frutal": "frutal", "Gourmand": "golosa", "Amaderado": "amaderada",
+    "Especiado": "especiada", "Aromático": "aromática", "Fresco y acuático": "acuática", "Almizclado": "almizclada",
+    "Ámbar": "ambarada", "Cuero": "de cuero", "Tabaco": "de tabaco" };
+  function famMedia(lista) {
+    const v = new Array(D.familias.length).fill(0);
+    for (const i of lista) { const f = D.fam[i] || [], t = f.reduce((a, b) => a + b, 0) || 1; f.forEach((x, k) => v[k] += x / t); }
+    return v;
+  }
+  function nombreConstelacion(lista) {
+    const [a, b] = famMedia(lista).map((x, k) => [k, x]).sort((p, q) => q[1] - p[1]);
+    let adj = [a, b].map(x => ADJ[D.familias[x[0]]] || D.familias[x[0]].toLowerCase());
+    if (adj[0].startsWith("de ") && adj[1].startsWith("de ")) return `Constelación ${adj[0]} y ${adj[1].slice(3)}`;
+    if (adj[0].startsWith("de ")) adj.reverse();   // "floral de cuero", no "de cuero floral"
+    return "Constelación " + adj.join(" ");
+  }
+
+  const famTop = i => { const f = D.fam[i] || []; let m = 0; f.forEach((v, k) => { if (v > f[m]) m = k; }); return m; };
+
+  /* ---------------------------------------------------------------- compartir */
+  // Las respuestas o las semillas van en el link (#q=… o #s=…): abrirlo reproduce los resultados.
+  const compartible = { quiz: null, semilla: null };
+  const ponerHash = h => history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+  function leerHash() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h.startsWith("q=")) {
+      for (const par of h.slice(2).split(",")) {
+        const [k, v] = par.split(":"), p = PREGUNTAS.find(p => p.id === k);
+        if (p && v != null) resp[k] = p.multi ? v.split(".").filter(Boolean) : v;
+      }
+      paso = PREGUNTAS.length - 1; mostrarModo("quiz"); resultadosQuiz(); return true;
+    }
+    if (h.startsWith("s=")) {
+      const pos = new Map(D.id.map((x, i) => [String(x), i]));
+      semillas = h.slice(2).split(".").map(x => pos.get(x)).filter(x => x != null).slice(0, 3);
+      if (semillas.length) { mostrarModo("semilla"); dibujarSemillas(); recomendar(); return true; }
+    }
+    return false;
+  }
+  function descargarImagen({ lista, titulo, sub }) {
+    const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"), css = getComputedStyle(document.body), col = v => css.getPropertyValue(v).trim();
+    const fuente = '"Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    g.fillStyle = col("--bg-color"); g.fillRect(0, 0, W, H);
+    // el aura del conjunto: promedio de las familias de los resultados
+    g.filter = "blur(50px)";
+    for (const a of capasAura(famMedia(lista), titulo).reverse()) {
+      const x = a.x / 100 * W, y = 60 + a.y / 100 * 520, r = a.r / 100 * W * .75, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, a.col); gr.addColorStop(1, a.col + "00"); g.fillStyle = gr; g.fillRect(0, 0, W, 720);
+    }
+    g.filter = "none";
+    const texto = (t, x, y, tam, peso, color, ancho = W - 160) => {
+      g.font = `${peso} ${tam}px ${fuente}`; g.fillStyle = color;
+      if (g.measureText(t).width > ancho) { while (g.measureText(t + "…").width > ancho) t = t.slice(0, -1); t += "…"; }
+      g.fillText(t, x, y);
+    };
+    texto(titulo, 80, 740, 62, 700, col("--heading-color"));
+    texto(sub, 80, 800, 34, 400, col("--tenue"));
+    lista.slice(0, 3).forEach((i, k) => {
+      const y = 920 + k * 120;
+      g.fillStyle = COL_FAM[famTop(i)]; g.beginPath(); g.arc(98, y - 16, 14, 0, 6.283); g.fill();
+      texto(D.nombre[i], 134, y, 46, 700, col("--text-color"), W - 220);
+      texto(D.casas[D.casa[i]], 134, y + 44, 30, 400, col("--tenue"), W - 220);
+    });
+    texto("Encontrá tu perfume · luciolgarcia.github.io", 80, H - 60, 28, 400, col("--tenue"));
+    c.toBlob(b => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "mi-perfume.png";
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-compartir]"); if (!b) return;
+    const x = compartible[b.dataset.de], aviso = b.parentElement.querySelector(".aviso");
+    if (!x || !x.lista.length) return;
+    if (b.dataset.compartir === "img") return descargarImagen(x);
+    const ok = t => { aviso.textContent = t; setTimeout(() => aviso.textContent = "", 2500); };
+    navigator.clipboard.writeText(location.href).then(() => ok("Link copiado."), () => ok(location.href));
+  });
+
+  /* ---------------------------------------------------------------- modos */
+  let modo = "quiz";
+  function mostrarModo(m) {
+    modo = m;
+    for (const b of document.querySelectorAll(".modos button")) b.setAttribute("aria-selected", b.dataset.modo === m);
+    for (const x of ["quiz", "semilla"]) $("modo-" + x).classList.toggle("oculto", m !== x);
+    red.enfocar([]);
+    if (m === "quiz") { if ($("quiz-res").classList.contains("oculto")) { ponerHash(""); dibujarPaso(); } else listaQuiz(); }
+    else { red.filtrar(null); recomendar(); }
+  }
+  for (const b of document.querySelectorAll(".modos button")) b.addEventListener("click", () => mostrarModo(b.dataset.modo));
+
+  /* ---------------------------------------------------------------- red de fondo */
+  const red = (() => {
+    const cv = $("red"), ctx = cv.getContext("2d"), tip = $("tip");
+    const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let nodos = [], aristas = [], alfa = new Float32Array(0), meta = new Float32Array(0), foco = new Set(), focoArista = [], hover = -1;
+    let W = 0, H = 0, esc_ = 1, cx = 0, cy = 0;
+    // cámara: zoom y centro actuales, y hacia dónde va (para la constelación)
+    let camS = 1, camX = 0, camY = 0, metaS = 1, metaX = 0, metaY = 0, camIds = [], etiqueta = "";
+    function init() {
+      // los 1.500 más votados, más los de farmacia: son los que la gente reconoce
+      const orden = [...Array(N).keys()].sort((a, b) => D.votos[b] - D.votos[a]);
+      const set = new Set(orden.slice(0, 1500)); for (let i = 0; i < N; i++) if (D.farm[i]) set.add(i);
+      nodos = [...set]; agregarIndice();
+      alfa = new Float32Array(nodos.length).fill(1); meta = new Float32Array(nodos.length).fill(1);
+      tamanio(); camX = metaX; camY = metaY; addEventListener("resize", tamanio); requestAnimationFrame(cuadro);
+    }
+    // las líneas de fondo: los tres votados más fuertes de cada nodo (llegan con los vecinos)
+    function conVecinos() {
+      for (const [k, i] of nodos.entries()) for (const r of D.vec[i].slice(0, 3))
+        if (r[2] === "v" && idx.has(r[0]) && i < r[0]) aristas.push([k, idx.get(r[0])]);
+    }
+    let idx = new Map();
+    function agregarIndice() { idx = new Map(nodos.map((i, k) => [i, k])); }
+    function asegurar(ids) {   // si un resultado no está dibujado, se suma a la red
+      let nuevo = false;
+      for (const i of ids) if (!idx.has(i)) { nodos.push(i); nuevo = true; }
+      if (nuevo) { agregarIndice(); const a = new Float32Array(nodos.length).fill(.15); a.set(alfa); alfa = a; const m = new Float32Array(nodos.length).fill(.15); m.set(meta); meta = m; }
+    }
+    function tamanio() {
+      const dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // encuadre por percentiles: unos pocos nodos sueltos no achican toda la red
+      const q = (a, p) => a[Math.floor(p * (a.length - 1))];
+      const xs = nodos.map(i => D.x[i]).sort((a, b) => a - b), ys = nodos.map(i => D.y[i]).sort((a, b) => a - b);
+      const [x0, x1, y0, y1] = [q(xs, .03), q(xs, .97), q(ys, .03), q(ys, .97)];
+      esc_ = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.95; cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+      apuntar();
+    }
+    function apuntar() {
+      if (!camIds.length) { metaS = 1; metaX = cx; metaY = cy; return; }
+      const xs = camIds.map(i => D.x[i]), ys = camIds.map(i => D.y[i]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      metaX = (x0 + x1) / 2; metaY = (y0 + y1) / 2;
+      metaS = Math.max(1, Math.min(6, W * .7 / ((x1 - x0) * esc_ || 1), H * .6 / ((y1 - y0) * esc_ || 1)));
+      if (quieto) { camS = metaS; camX = metaX; camY = metaY; }
+    }
+    function enfocar(ids, nombre = "") { camIds = ids; etiqueta = nombre; apuntar(); }
+    const px = (k, t) => { const i = nodos[k]; const f = (i % 97) / 97 * 6.28;
+      return [W / 2 + (D.x[i] - camX) * esc_ * camS + (quieto ? 0 : 2.5 * Math.sin(t * .0006 + f)),
+              H / 2 + (D.y[i] - camY) * esc_ * camS + (quieto ? 0 : 2.5 * Math.cos(t * .0005 + f * 1.3))]; };
+    function cuadro(t) {
+      const css = getComputedStyle(document.body), cN = css.getPropertyValue("--nodo").trim(), cA = css.getPropertyValue("--arista").trim(), brillo = css.getPropertyValue("--brillo").trim();
+      ctx.clearRect(0, 0, W, H);
+      for (let k = 0; k < alfa.length; k++) alfa[k] += (meta[k] - alfa[k]) * 0.08;
+      camS += (metaS - camS) * .04; camX += (metaX - camX) * .04; camY += (metaY - camY) * .04;
+      const P = nodos.map((_, k) => px(k, t));
+      ctx.lineWidth = .6;
+      for (const [a, b] of aristas) {
+        const al = Math.min(alfa[a], alfa[b]) * 0.22; if (al < .01) continue;
+        ctx.strokeStyle = `rgba(${cA},${al})`; ctx.beginPath(); ctx.moveTo(...P[a]); ctx.lineTo(...P[b]); ctx.stroke();
+      }
+      for (let k = 0; k < nodos.length; k++) {
+        const al = alfa[k] * (W < 700 ? 0.3 : 0.6); if (al < .02) continue;   // en celular el texto va encima: más tenue
+        ctx.fillStyle = `rgba(${cN},${al})`; ctx.beginPath(); ctx.arc(P[k][0], P[k][1], D.farm[nodos[k]] ? 3.2 : 2.4, 0, 6.283); ctx.fill();
+      }
+      // lo resaltado: semillas, resultados y las líneas entre ellos
+      ctx.lineWidth = 1.6; ctx.strokeStyle = brillo; ctx.globalAlpha = .75;
+      for (const [a, b] of focoArista) { if (!idx.has(a) || !idx.has(b)) continue; ctx.beginPath(); ctx.moveTo(...P[idx.get(a)]); ctx.lineTo(...P[idx.get(b)]); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      for (const i of foco) { if (!idx.has(i)) continue; const [x, y] = P[idx.get(i)];
+        const r = 5 + (quieto ? 0 : 1.5 * Math.sin(t * .004)); ctx.fillStyle = brillo; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+      // el nombre de la constelación, arriba del resultado más alto
+      if (etiqueta && camIds.length) {
+        const top = camIds.filter(i => idx.has(i)).map(i => P[idx.get(i)]).sort((a, b) => a[1] - b[1])[0];
+        if (top) { ctx.font = "600 13px Segoe UI, sans-serif"; ctx.fillStyle = brillo; ctx.textAlign = "center";
+          ctx.fillText(etiqueta, top[0], top[1] - 14); ctx.textAlign = "start"; }
+      }
+      if (hover >= 0 && D.vec) {
+        const [x, y] = P[hover]; ctx.strokeStyle = `rgb(${cN})`; ctx.lineWidth = 1;
+        for (const r of D.vec[nodos[hover]].slice(0, 5)) if (idx.has(r[0])) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(...P[idx.get(r[0])]); ctx.stroke(); }
+        ctx.fillStyle = `rgb(${cN})`; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.283); ctx.fill();
+      }
+      ultP = P;
+      if (!document.hidden) requestAnimationFrame(cuadro); else document.addEventListener("visibilitychange", () => requestAnimationFrame(cuadro), { once: true });
+    }
+    let ultP = [];
+    // hover: solo donde no hay paneles encima (el canvas queda detrás)
+    addEventListener("mousemove", e => {
+      if (e.target !== cv && e.target.tagName !== "MAIN") { if (hover !== -1) { hover = -1; tip.style.display = "none"; } return; }
+      let mejor = -1, d = 100;
+      for (let k = 0; k < ultP.length; k++) { if (alfa[k] < .3) continue; const dx = ultP[k][0] - e.clientX, dy = ultP[k][1] - e.clientY, dd = dx * dx + dy * dy; if (dd < d) { d = dd; mejor = k; } }
+      hover = mejor;
+      if (mejor >= 0) { const i = nodos[mejor]; tip.innerHTML = `<b>${esc(D.nombre[i])}</b><br><small>${esc(D.casas[D.casa[i]])}</small>`;
+        tip.style.display = "block"; tip.style.left = Math.min(innerWidth - 270, e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+      else tip.style.display = "none";
+    });
+    // En el paso a paso, cada respuesta apaga los que no encajan: quedan prendidos cada vez menos
+    const FRACCION = [1, 1, .55, .35, .22, .12, .07, .04];   // la primera pregunta (para quién) no filtra
+    function filtrar(fn, hasta) {
+      foco = new Set(); focoArista = [];
+      if (!fn) { meta.fill(1); return; }
+      const p = nodos.map(i => fn(i, hasta - 1));
+      const vivos = p.filter(v => v >= 0).sort((a, b) => b - a);
+      const corte = hasta <= 0 ? -Infinity : (vivos[Math.floor(vivos.length * FRACCION[Math.min(hasta, FRACCION.length - 1)])] ?? Infinity);
+      for (let k = 0; k < nodos.length; k++) meta[k] = hasta <= 0 ? 1 : (p[k] >= corte && p[k] >= 0 ? 1 : .08);
+    }
+    function resaltar(sem, res) {
+      asegurar([...sem, ...res]);
+      foco = new Set([...sem, ...res]);
+      // con semillas, cada una a cada resultado; sin semillas, un árbol que une los resultados por cercanía
+      focoArista = sem.length ? sem.flatMap(s => res.map(r => [s, r])) : arbol(res);
+      if (foco.size) for (let k = 0; k < nodos.length; k++) meta[k] = foco.has(nodos[k]) ? 1 : .18; else meta.fill(1);
+    }
+    function arbol(ids) {
+      if (ids.length < 2) return [];
+      const e = [], dentro = [ids[0]], fuera = ids.slice(1);
+      while (fuera.length) {
+        let m = [0, 0, Infinity];
+        for (const a of dentro) fuera.forEach((b, k) => { const d = (D.x[a] - D.x[b]) ** 2 + (D.y[a] - D.y[b]) ** 2; if (d < m[2]) m = [a, k, d]; });
+        const b = fuera.splice(m[1], 1)[0]; e.push([m[0], b]); dentro.push(b);
+      }
+      return e;
+    }
+    return { init, filtrar, resaltar, enfocar, conVecinos };
+  })();
+
+  /* ---------------------------------------------------------------- arranque */
+  Promise.all([
+    fetch("htmls_perfumes/datos/recomendador.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch("htmls_perfumes/datos/analisis.json").then(r => r.ok ? r.json() : null),
+  ]).then(([datos, analisis]) => {
+    D = datos; N = D.nombre.length;
+    armarCasasFirma(analisis);
+    NOMBRE_N = D.nombre.map((n, i) => norm(n + " " + D.casas[D.casa[i]]));
+    $("cargando").classList.add("oculto");
+    fSem.donde = "todo";
+    leerFiltros(filtrosHTML("sem-filtros", { donde: fSem.donde, genero: "x", conGenero: true, conOrden: true }), fSem);
+    red.init();
+    if (!leerHash()) mostrarModo("quiz");
+    // los vecinos, en segundo plano. Vienen compactos: por perfume, los motivos en un texto ("vvoop…")
+    // y los números en una lista plana (los votados llevan además votos y % sí). Se vuelven a armar
+    // como filas [j, puntaje, motivo, votos, % sí].
+    const armar = L => L.map(([t, n]) => { let k = 0; return [...t].map(c => c === "v" ? [n[k++], n[k++], c, n[k++], n[k++]] : [n[k++], n[k++], c, 0, 0]); });
+    return fetch("htmls_perfumes/datos/recomendador_vecinos.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(v => { D.vec_farm = armar(v.vec_farm); D.vec = armar(v.vec); red.conVecinos(); if (modo === "semilla") recomendar(); });
+  }).catch(err => { $("cargando").classList.remove("oculto"); $("cargando").textContent = "No pude cargar los datos: " + err.message; });
+})();
+</script>
+</body>
+</html>
