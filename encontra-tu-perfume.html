@@ -133,6 +133,7 @@
   /* filtros */
   .filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: .88rem; }
   .filtros label { display: inline-flex; align-items: center; gap: 6px; }
+  .opciones.cuatro { grid-template-columns: repeat(4, 1fr); }   /* aromas: 16 opciones en filas de 4 */
   .filtros .votos b { min-width: 2.6em; text-align: right; color: var(--heading-color); }
   .filtros .votos input { width: 150px; accent-color: var(--link-color); cursor: pointer; }
   .filtros select {
@@ -209,7 +210,7 @@
     main { padding: 28px 16px 70px; }
     h1 { font-size: 1.9rem; }
     .panel { padding: 20px 16px; }
-    .opciones { grid-template-columns: 1fr 1fr; }
+    .opciones, .opciones.cuatro { grid-template-columns: 1fr 1fr; }
     .armario { grid-template-columns: 1fr 1fr; }
     #solo-ayuda { display: none; }
     .filtros .votos { width: 100%; white-space: nowrap; }
@@ -336,6 +337,8 @@
   // cuero casi negro, tabaco oliva
   const COL_FAM = ["#f2c200","#e8559b","#ff7a2f","#c98b4e","#8b5a2b","#d62828","#3c9f4a","#1e88d6","#9466d6","#e09a00","#4a2f2a","#7d7a35"];
 
+  // acordes que se ofrecen como aroma en el paso a paso: [nombre en los datos, texto, color]
+  const ACORDES_QUIZ = [["Oud", "Oud", "#6a1b4d"], ["Avainillado", "Vainilla", "#ecd49a"], ["Rosas", "Rosas", "#c2185b"], ["Iris", "Iris", "#5b6fd6"]];
   let D = null, N = 0, NOMBRE_N = [];
 
   /* ---------------------------------------------------------------- stock ilustrativo */
@@ -664,7 +667,9 @@
   function opcionesDe(p) {
     if (p.ops) return p.ops;
     if (p.id === "casa") return [["x", "Ninguna en particular"], ...CASAS_FIRMA.map(c => [String(c.i), c.nombre, c.firma])];
-    return D.familias.map((f, k) => [String(k), f]);
+    // las familias y, en una fila más, acordes populares que quedan escondidos dentro de una familia
+    return [...D.familias.map((f, k) => [String(k), f, "", COL_FAM[k]]),
+            ...ACORDES_QUIZ.map(([a, txt, col]) => ["a" + D.acordes.indexOf(a), txt, "", col]).filter(o => o[0] !== "a-1")];
   }
   function dibujarPaso() {
     const p = PREGUNTAS[paso], v = resp[p.id];
@@ -673,10 +678,11 @@
     $("progreso").innerHTML = PREGUNTAS.map((_, k) => `<i class="${k <= paso ? "hecho" : ""}"></i>`).join("");
     $("pregunta-n").textContent = `Pregunta ${paso + 1} de ${PREGUNTAS.length}`;
     $("pregunta").innerHTML = esc(resp.para === "regalo" && p.tr ? p.tr : p.t) + (p.sub ? `<small style="display:block;font-size:.9rem;font-weight:400;line-height:1.4;color:var(--tenue);margin-top:4px">${esc(p.sub)}</small>` : "");
-    $("opciones").innerHTML = ops.map(([val, txt, sub], k) => {
+    $("opciones").classList.toggle("cuatro", p.id === "familias");
+    $("opciones").innerHTML = ops.map(([val, txt, sub, col]) => {
       const on = p.multi ? (v || []).includes(val) : v === val;
-      // las familias llevan su color; el resto, solo texto
-      const punto = p.id === "familias" ? `<span class="punto" style="background:${COL_FAM[k]}"></span>` : "";
+      // los aromas llevan su color; el resto, solo texto
+      const punto = col ? `<span class="punto" style="background:${col}"></span>` : "";
       return `<button class="opcion" data-val="${val}" aria-pressed="${on}">${punto}
         <span>${esc(txt)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
     }).join("");
@@ -720,8 +726,10 @@
     const mom = r("momento");
     if (mom != null && mom !== "x") { s += (uso[+mom] || 0) / 100; w += 1; }
     const fam = r("familias");
-    if (fam && fam.length) { const f = D.fam[i] || []; const tot = f.reduce((a, b) => a + b, 0) || 1;
-      s += 3 * Math.min(1, fam.reduce((a, k) => a + (f[+k] || 0), 0) / tot * 1.6); w += 3; }
+    if (fam && fam.length) { const f = D.fam[i] || []; const tot = f.reduce((a, b) => a + b, 0) || 1, ac = D.ac[i] || [];
+      // una familia aporta su parte del perfume; un acorde, según dónde esté entre los tres principales
+      const parte = k => k[0] === "a" ? ([.6, .45, .3][ac.indexOf(+k.slice(1))] || 0) : (f[+k] || 0) / tot;
+      s += 3 * Math.min(1, fam.reduce((a, k) => a + parte(k), 0) * 1.6); w += 3; }
     const casa = r("casa");
     if (casa != null && casa !== "x") { s += 2 * (D.casa[i] === +casa ? 1 : 0.6 * coseno(D.fam[i], perfilDe(+casa))); w += 2; }
     const int = r("intensidad");
@@ -763,7 +771,9 @@
       if (resp.momento && resp.momento !== "x") cuando.push(resp.momento === "4" ? "el día" : "la noche");
       // aromas: solo los elegidos que de verdad pesan en este perfume (10 % o más)
       const f = D.fam[i] || [], tot = f.reduce((a, b) => a + b, 0) || 1;
-      const aromas = (resp.familias || []).filter(k => f[+k] / tot >= 0.1).map(k => D.familias[+k].toLowerCase());
+      // (un acorde elegido, si está entre sus tres principales)
+      const aromas = (resp.familias || []).filter(k => k[0] === "a" ? (D.ac[i] || []).includes(+k.slice(1)) : f[+k] / tot >= 0.1)
+        .map(k => (k[0] === "a" ? D.acordes[+k.slice(1)] : D.familias[+k]).toLowerCase());
       let txt = "";
       if (cuando.length) txt = `Los usuarios lo recomiendan para ${lista_y(cuando)}` + (aromas.length ? ` y lo describen como ${lista_y(aromas)}.` : ".");
       else if (aromas.length) txt = `Los usuarios lo describen como ${lista_y(aromas)}.`;
