@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Encontrá tu perfume</title>
-<meta name="description" content="Un recomendador de perfumes hecho con lo que votan miles de personas sobre 32.716 perfumes. Respondé 8 preguntas o contanos uno que te guste.">
+<meta name="description" content="Un recomendador de perfumes hecho con lo que votan miles de personas sobre 32.716 perfumes. Respondé 7 preguntas o contanos uno que te guste.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://luciolgarcia.github.io/encontra-tu-perfume.html">
 <meta property="og:title" content="Encontrá tu perfume">
@@ -134,8 +134,8 @@
   .filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: .88rem; }
   .filtros label { display: inline-flex; align-items: center; gap: 6px; }
   .opciones.cuatro { grid-template-columns: repeat(4, 1fr); }   /* aromas: 16 opciones en filas de 4 */
-  .filtros .votos b { min-width: 2.6em; text-align: right; color: var(--heading-color); }
-  .filtros .votos input { width: 150px; accent-color: var(--link-color); cursor: pointer; }
+  .filtros .barra b { min-width: 2.6em; text-align: right; color: var(--heading-color); }
+  .filtros .barra input { width: 150px; accent-color: var(--link-color); cursor: pointer; }
   .filtros select {
     font: inherit; font-size: .86rem; padding: 5px 8px; border-radius: 8px;
     border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color);
@@ -214,8 +214,8 @@
     .opciones, .opciones.cuatro { grid-template-columns: 1fr 1fr; }
     .armario { grid-template-columns: 1fr 1fr; }
     #solo-ayuda { display: none; }
-    .filtros .votos { width: 100%; white-space: nowrap; }
-    .filtros .votos input { flex: 1; width: auto; min-width: 0; }
+    .filtros .barra { width: 100%; white-space: nowrap; }
+    .filtros .barra input { flex: 1; width: auto; min-width: 0; }
     #solo-barra { padding-left: 8px; white-space: nowrap; }
     /* en celular, nada por debajo de .85rem */
     .chip, .badge, .porque, .stock, .nota, .piel-tit, .piel-linea, .etapa b, .etapa small, .datos, .filtros, .filtros select,
@@ -238,7 +238,7 @@
   <header>
     <h1>Encontrá tu perfume</h1>
     <p class="bajada">Te recomendamos perfumes según lo que votan miles de personas sobre 32.716 perfumes: cuáles se parecen entre sí y a qué huelen.
-      Respondé 8 preguntas (es un minuto) o contanos uno que te guste.
+      Respondé 7 preguntas (es un minuto) o contanos uno que te guste.
       <a href="proyecto-perfumes.html" style="color:var(--link-color);font-weight:600;white-space:nowrap">¿Cómo funciona?</a></p>
   </header>
 
@@ -502,14 +502,15 @@
       `<button type="button" data-v="${v}" aria-pressed="${v === val}">${t}</button>`).join("")}</span>`;
     let h = `<label>${seg("donde", [["todo", "Todos"], ["farm", "En farmacia"]], opciones.donde)}</label>`;
     if (opciones.conGenero) h += `<label>${seg("genero", [["x", "Cualquiera"], ["0", "Femenino"], ["1", "Unisex"], ["2", "Masculino"]], opciones.genero)}</label>`;
-    h += `<label>Precio hasta <select data-f="precio"><option value="5">sin límite</option><option value="2.5">accesible</option><option value="3.5">medio</option></select></label>`;
-    if (opciones.votos != null) {
-      const k = PASOS_VOTOS.indexOf(opciones.votos);
-      h += `<label class="votos">Con al menos <b>${fmt(opciones.votos)}</b> votos
-        <input type="range" data-f="votos" min="0" max="${PASOS_VOTOS.length - 1}" step="1" value="${k}" aria-label="Mínimo de votos"></label>`;
-    }
+    // barras (votos, precio): filtran mientras se mueven; los escalones y el texto salen de BARRAS
+    const barra = (f, antes, despues, val) => { const b = BARRAS[f];
+      return `<label class="barra">${antes} <b>${b.txt(val)}</b>${despues}
+        <input type="range" data-f="${f}" min="0" max="${b.pasos.length - 1}" step="1" value="${b.pasos.indexOf(val)}" aria-label="${b.aria}"></label>`; };
+    if (opciones.barras) {
+      h += barra("precio", "Precio hasta", "", 5);
+      h += barra("votos", "Con al menos", " votos", opciones.votos);
+    } else h += `<label>Precio hasta <select data-f="precio"><option value="5">sin límite</option><option value="2.5">accesible</option><option value="3.5">medio</option></select></label>`;
     h += `<label>Stock de ejemplo en <select data-f="depto"><option value="">todo el país</option>${DEPTOS.map(d => `<option>${esc(d)}</option>`).join("")}</select></label>`;
-    if (opciones.ordenQuiz) h += `<label>Ordenar por <select data-f="orden"><option value="afin">más afín</option><option value="precio">más accesible</option><option value="caro">más caro</option></select></label>`;
     if (opciones.conOrden) h += `<label>Ordenar por <select data-f="orden"><option value="parecido">más parecido</option><option value="rating">mejor puntuado</option><option value="precio">más accesible</option><option value="caro">más caro</option><option value="anio">más nuevo</option></select></label>
       <label><input type="checkbox" data-f="otra"> Otra casa</label>`;
     const cont = $(pref); cont.innerHTML = h;
@@ -527,14 +528,19 @@
       const el = e.target; if (!el.dataset.f || el.type === "range") return;
       f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; f.cambio();
     });
-    // la barra de votos filtra mientras se mueve
+    // las barras filtran mientras se mueven
     cont.addEventListener("input", e => {
       const el = e.target; if (el.type !== "range") return;
-      f.votos = PASOS_VOTOS[+el.value]; el.previousElementSibling.textContent = fmt(f.votos); f.cambio();
+      const b = BARRAS[el.dataset.f]; f[el.dataset.f] = b.pasos[+el.value];
+      el.parentElement.querySelector("b").textContent = b.txt(f[el.dataset.f]); f.cambio();
     });
   }
-  // escalones de la barra de votos: más finos abajo, donde están la mayoría de los perfumes
-  const PASOS_VOTOS = [0, 5, 10, 21, 50, 100, 250, 500, 1000, 2500, 5000];
+  const BARRAS = {
+    // votos: escalones más finos abajo, donde están la mayoría de los perfumes
+    votos: { pasos: [0, 5, 10, 21, 50, 100, 250, 500, 1000, 2500, 5000], txt: v => fmt(v), aria: "Mínimo de votos" },
+    // precio: las tarjetas muestran Math.round(precio) signos, así que "$$" es precio < 2,5; el último escalón no filtra
+    precio: { pasos: [1.49, 2.49, 3.49, 4.49, 5], txt: v => v >= 5 ? "sin límite" : "$".repeat(Math.round(v)), aria: "Precio máximo" },
+  };
   function pasa(i, f) {
     if (f.votos && (D.votos[i] || 0) < f.votos) return false;
     if (f.donde === "farm" && !D.farm[i]) return false;
@@ -661,7 +667,6 @@
     { id: "familias", t: "¿Qué aromas te atraen?", tr: "¿Qué aromas le gustan?", sub: "Elegí hasta cinco.", multi: 5, ops: null },
     { id: "casa", t: "¿Tenés alguna casa preferida?", tr: "¿Tiene alguna casa preferida?", sub: "Muchas casas tienen una firma: un aroma que usan mucho más que el resto.", ops: null },
     { id: "intensidad", t: "¿Cuánto querés que se note?", ops: [["0.4", "Suave y cercano", "casi solo para quien lo usa"], ["1.1", "Equilibrado", "se nota sin invadir"], ["2", "Que deje estela", "que lo sientan al pasar"]] },
-    { id: "precio", t: "¿Qué presupuesto tenés?", ops: [["2.5", "Accesible"], ["3.5", "Intermedio"], ["5", "Sin límite"]] },
   ];
   let paso = 0; const resp = {};
 
@@ -762,20 +767,17 @@
     if (casa != null && casa !== "x") { s += 2 * (D.casa[i] === +casa ? 1 : 0.6 * coseno(D.fam[i], perfilDe(+casa))); w += 2; }
     const int = r("intensidad");
     if (int != null) { const e = esperado(D.estela[i]); if (e != null) { s += 1 - Math.min(1, Math.abs(e - +int) / 2); w += 1; } }
-    const pr = r("precio");
-    if (pr != null && +pr < 5 && D.precio[i] != null && D.precio[i] > +pr) return -1;
     const q = 0.6 * Math.max(0, Math.min(1, ((D.rating[i] || 3) - 3) / 1.5)) + 0.4 * Math.min(1, Math.log10((D.votos[i] || 1)) / 4);
     return (w ? s / w : 0.5) * (0.75 + 0.25 * q);
   }
-  const fQuiz = { donde: "todo", precio: "5", depto: "", votos: 100, cambio: () => listaQuiz() };
+  const fQuiz = { donde: "todo", precio: 5, depto: "", votos: 100, cambio: () => listaQuiz() };
   function resultadosQuiz() {
     $("quiz").classList.add("oculto"); $("quiz-res").classList.remove("oculto");
     $("transicion").classList.remove("oculto");
     fQuiz.donde = resp.para === "regalo" ? "farm" : "todo";   // para regalar: lo que se consigue
     // por defecto, perfumes conocidos (100 votos o más); para regalar, todo lo de farmacia
-    fQuiz.votos = resp.para === "regalo" ? 0 : 100; fQuiz.orden = "afin";
-    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde, votos: fQuiz.votos, ordenQuiz: true }), fQuiz);
-    $("quiz-filtros").querySelector('[data-f="precio"]').closest("label").classList.add("oculto");
+    fQuiz.votos = resp.para === "regalo" ? 0 : 100; fQuiz.precio = 5;
+    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde, votos: fQuiz.votos, barras: true }), fQuiz);
     listaQuiz();
   }
   function listaQuiz() {
@@ -789,13 +791,8 @@
     const porCasa = new Map(); let lista = [];
     for (const [i] of orden) {
       const c = D.casa[i], n = porCasa.get(c) || 0; if (n >= (resp.casa && +resp.casa === c ? 3 : 2)) continue;
-      porCasa.set(c, n + 1); lista.push(i); if (lista.length === 30) break;
+      porCasa.set(c, n + 1); lista.push(i); if (lista.length === 6) break;
     }
-    // ordenar por precio elige entre los 30 que mejor encajan; si no, quedan los 6 más afines
-    // (sin dato de precio, al final en los dos órdenes; sort es estable: a igual precio, el más afín primero)
-    if (fQuiz.orden === "precio") lista.sort((a, b) => (D.precio[a] ?? 9) - (D.precio[b] ?? 9));
-    if (fQuiz.orden === "caro") lista.sort((a, b) => (D.precio[b] ?? -9) - (D.precio[a] ?? -9));
-    lista = lista.slice(0, 6);
     const lista_y = a => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : (a[0] || "");
     const motivo = i => {
       // para cuándo: época y momento del día que eligió
