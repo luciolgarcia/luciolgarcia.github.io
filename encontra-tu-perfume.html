@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Encontrá tu perfume</title>
-<meta name="description" content="Un recomendador de perfumes hecho con lo que votan miles de personas sobre 21.305 perfumes. Respondé 8 preguntas o contanos uno que te guste.">
+<meta name="description" content="Un recomendador de perfumes hecho con lo que votan miles de personas sobre 32.716 perfumes. Respondé 8 preguntas o contanos uno que te guste.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://luciolgarcia.github.io/encontra-tu-perfume.html">
 <meta property="og:title" content="Encontrá tu perfume">
-<meta property="og:description" content="Un recomendador hecho con lo que votan miles de personas sobre 21.305 perfumes. En un minuto.">
+<meta property="og:description" content="Un recomendador hecho con lo que votan miles de personas sobre 32.716 perfumes. En un minuto.">
 <meta property="og:image" content="https://luciolgarcia.github.io/images/og-encontra-tu-perfume.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -231,7 +231,7 @@
 <main>
   <header>
     <h1>Encontrá tu perfume</h1>
-    <p class="bajada">Te recomendamos perfumes según lo que votan miles de personas sobre 21.305 perfumes: cuáles se parecen entre sí y a qué huelen.
+    <p class="bajada">Te recomendamos perfumes según lo que votan miles de personas sobre 32.716 perfumes: cuáles se parecen entre sí y a qué huelen.
       Respondé 8 preguntas (es un minuto) o contanos uno que te guste.
       <a href="proyecto-perfumes.html" style="color:var(--link-color);font-weight:600;white-space:nowrap">¿Cómo funciona?</a></p>
   </header>
@@ -241,7 +241,7 @@
     <button role="tab" aria-selected="false" aria-controls="modo-semilla" data-modo="semilla">Tengo un perfume</button>
   </div>
 
-  <section id="cargando" class="panel cargando"><i class="fas fa-spinner fa-spin"></i> Cargando 21.305 perfumes…</section>
+  <section id="cargando" class="panel cargando"><i class="fas fa-spinner fa-spin"></i> Cargando 32.716 perfumes…</section>
 
   <!-- PASO A PASO -->
   <section id="modo-quiz" class="oculto" role="tabpanel">
@@ -884,9 +884,20 @@
       idx = new Map(nodos.map((i, k) => [i, k]));
       colNodo = nodos.map(i => (D.fam[i] || []).some(v => v > 0) ? COL_FAM[famTop(i)] : "#8f97a6");
     }
+    /* Los perfumes con pocos votos no están en el mapa y no tienen lugar en la red. Si hace falta
+       dibujar uno, va al lado de su vecino más cercano que sí lo tenga (a unos 14 px, en un ángulo
+       que sale de su número). Si ninguno lo tiene, no se dibuja. */
+    function ubicar(i) {
+      if (D.x[i] != null) return true;
+      const j = (D.vec && D.vec[i] || []).map(r => r[0]).find(j => D.x[j] != null);
+      if (j == null) return false;
+      const a = (i % 360) * Math.PI / 180, r = 14 / esc_;
+      D.x[i] = D.x[j] + r * Math.cos(a); D.y[i] = D.y[j] + r * Math.sin(a);
+      return true;
+    }
     function asegurar(ids) {   // si un resultado no está dibujado, se suma a la red
       let nuevo = false;
-      for (const i of ids) if (!idx.has(i)) { nodos.push(i); nuevo = true; }
+      for (const i of ids) if (!idx.has(i) && ubicar(i)) { nodos.push(i); nuevo = true; }
       if (nuevo) { agregarIndice(); const a = new Float32Array(nodos.length).fill(.15); a.set(alfa); alfa = a; const m = new Float32Array(nodos.length).fill(.15); m.set(meta); meta = m; }
     }
     function tamanio() {
@@ -910,7 +921,7 @@
       metaS = Math.max(.25, Math.min(6, W * .7 / ((x1 - x0) * esc_ || 1), H * .6 / ((y1 - y0) * esc_ || 1)));
       if (quieto) { camS = metaS; camX = metaX; camY = metaY; }
     }
-    function enfocar(ids, nombre = "") { camIds = ids; etiqueta = nombre; apuntar(); }
+    function enfocar(ids, nombre = "") { camIds = ids.filter(i => D.x[i] != null); etiqueta = nombre; apuntar(); }
     const px = (k, t) => { const i = nodos[k]; const f = (i % 97) / 97 * 6.28;
       return [W / 2 + (D.x[i] - camX) * esc_ * camS + (deriva ? 2.5 * Math.sin(t * .0006 + f) : 0),
               H / 2 + (D.y[i] - camY) * esc_ * camS + (deriva ? 2.5 * Math.cos(t * .0005 + f * 1.3) : 0)]; };
@@ -1038,7 +1049,7 @@
       asegurar([...sem, ...res]);
       foco = new Set([...sem, ...res]);
       // con semillas, cada una a cada resultado; sin semillas, un árbol que une los resultados por cercanía
-      focoArista = sem.length ? sem.flatMap(s => res.map(r => [s, r])) : arbol(res);
+      focoArista = sem.length ? sem.flatMap(s => res.map(r => [s, r])) : arbol(res.filter(i => D.x[i] != null));
       if (foco.size) for (let k = 0; k < nodos.length; k++) meta[k] = foco.has(nodos[k]) ? 1 : .18; else meta.fill(1);
     }
     function arbol(ids) {
@@ -1055,11 +1066,13 @@
   })();
 
   /* ---------------------------------------------------------------- arranque */
+  // cambiarla cada vez que se regeneran los datos: así nadie mezcla una ficha nueva con vecinos viejos guardados
+  const VERSION_DATOS = "2026-12-04";
   // sin link compartido, la primera pregunta sale ya, sin esperar los datos
   const conHash = /^#(q|s)=/.test(location.hash);
   if (!conHash) { $("cargando").classList.add("oculto"); mostrarModo("quiz"); }
   Promise.all([
-    fetch("htmls_perfumes/datos/recomendador.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch("htmls_perfumes/datos/recomendador.json?v=" + VERSION_DATOS).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
     fetch("htmls_perfumes/datos/analisis.json").then(r => r.ok ? r.json() : null),
   ]).then(([datos, analisis]) => {
     D = datos; N = D.nombre.length;
@@ -1077,7 +1090,7 @@
     // y los números en una lista plana (los votados llevan además votos y % sí). Se vuelven a armar
     // como filas [j, puntaje, motivo, votos, % sí].
     const armar = L => L.map(([t, n]) => { let k = 0; return [...t].map(c => c === "v" ? [n[k++], n[k++], c, n[k++], n[k++]] : [n[k++], n[k++], c, 0, 0]); });
-    return fetch("htmls_perfumes/datos/recomendador_vecinos.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    return fetch("htmls_perfumes/datos/recomendador_vecinos.json?v=" + VERSION_DATOS).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(v => { D.vec_farm = armar(v.vec_farm); D.vec = armar(v.vec); red.conVecinos(); if (modo === "semilla") recomendar(); });
   }).catch(() => {
     // vale tanto si falla la base como los vecinos: reintentar vuelve a cargar todo
