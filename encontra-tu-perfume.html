@@ -134,7 +134,9 @@
   .filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: .88rem; }
   .filtros label { display: inline-flex; align-items: center; gap: 6px; }
   .opciones.cuatro { grid-template-columns: repeat(4, 1fr); }   /* aromas: 16 opciones en filas de 4 */
-  .filtros .barra b { min-width: 2.6em; text-align: right; color: var(--heading-color); }
+  /* ancho fijo para el valor: si cambia de ancho al arrastrar, la barra se corre bajo el dedo */
+  .filtros .barra b { flex: none; width: 3.2em; text-align: right; color: var(--heading-color); }
+  .filtros .barra.precio b { width: 5.4em; text-align: left; }   /* "sin límite" es el más largo */
   .filtros .barra input { width: 150px; accent-color: var(--link-color); cursor: pointer; }
   .filtros select {
     font: inherit; font-size: .86rem; padding: 5px 8px; border-radius: 8px;
@@ -504,7 +506,7 @@
     if (opciones.conGenero) h += `<label>${seg("genero", [["x", "Cualquiera"], ["0", "Femenino"], ["1", "Unisex"], ["2", "Masculino"]], opciones.genero)}</label>`;
     // barras (votos, precio): filtran mientras se mueven; los escalones y el texto salen de BARRAS
     const barra = (f, antes, despues, val) => { const b = BARRAS[f];
-      return `<label class="barra">${antes} <b>${b.txt(val)}</b>${despues}
+      return `<label class="barra ${f}">${antes} <b>${b.txt(val)}</b>${despues}
         <input type="range" data-f="${f}" min="0" max="${b.pasos.length - 1}" step="1" value="${b.pasos.indexOf(val)}" aria-label="${b.aria}"></label>`; };
     if (opciones.barras) {
       h += barra("precio", "Precio hasta", "", 5);
