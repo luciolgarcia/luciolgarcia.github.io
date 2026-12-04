@@ -39,6 +39,12 @@
     transition: background-color .3s, color .3s; min-height: 100vh;
   }
   #red { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; }
+  /* "Ver en la red": se esconden los paneles y queda la red para explorar */
+  body.solo-red main { display: none; }
+  body.solo-red #red { cursor: pointer; }
+  #solo-barra { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center;
+    background: var(--vidrio); border: 1px solid var(--border-color); border-radius: 30px; padding: 8px 8px 8px 18px; box-shadow: 0 6px 20px rgba(0,0,0,.15);
+    font-size: .88rem; color: var(--tenue); max-width: calc(100vw - 32px); }
   #tip {
     position: fixed; z-index: 30; pointer-events: none; display: none;
     background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px;
@@ -201,6 +207,8 @@
     .panel { padding: 20px 16px; }
     .opciones { grid-template-columns: 1fr 1fr; }
     .armario { grid-template-columns: 1fr 1fr; }
+    #solo-ayuda { display: none; }
+    #solo-barra { padding-left: 8px; white-space: nowrap; }
     /* en celular, nada por debajo de .85rem */
     .chip, .badge, .porque, .stock, .nota, .piel summary, .piel-cols, .piel-cols b, .datos, .filtros, .filtros select,
     .seg button, .opcion small, .pregunta-n, .prenda small, .prenda .est, .piel-esc, .aura-pista, .dist { font-size: .85rem; }
@@ -254,6 +262,7 @@
         <button class="btn sec" id="q-volver"><i class="fas fa-rotate-left"></i> Empezar de nuevo</button>
         <button class="btn sec" data-compartir="link" data-de="quiz"><i class="fas fa-link"></i> Copiar link</button>
         <button class="btn sec" data-compartir="img" data-de="quiz"><i class="fas fa-image"></i> Descargar imagen</button>
+        <button class="btn sec" data-solo-red><i class="fas fa-circle-nodes"></i> Ver en la red</button>
         <span class="aviso"></span>
       </div>
       <p class="nota">Stock ilustrativo: las ubicaciones son de ejemplo.</p>
@@ -278,6 +287,7 @@
       <div class="acciones compartir" style="margin-top:16px"><button class="btn sec oculto" id="sem-mas">Mostrar más</button>
         <button class="btn sec" data-compartir="link" data-de="semilla"><i class="fas fa-link"></i> Copiar link</button>
         <button class="btn sec" data-compartir="img" data-de="semilla"><i class="fas fa-image"></i> Descargar imagen</button>
+        <button class="btn sec" data-solo-red><i class="fas fa-circle-nodes"></i> Ver en la red</button>
         <span class="aviso"></span></div>
       <p class="nota">Stock ilustrativo: las ubicaciones son de ejemplo.</p>
     </div>
@@ -285,6 +295,11 @@
   </section>
 
 </main>
+
+<div id="solo-barra" class="oculto">
+  <span id="solo-ayuda"></span>
+  <button class="btn" id="solo-volver"><i class="fas fa-xmark"></i> Volver a los resultados</button>
+</div>
 
 <script>
 (() => {
@@ -425,10 +440,24 @@
   });
   // "Ver parecidos a este": pasa al modo semilla con ese perfume
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-ver]"); if (!b) return;
-    semillas = [+b.dataset.ver]; mostrarModo("semilla"); dibujarSemillas(); recomendar();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const b = e.target.closest("[data-ver]"); if (b) verParecidos(+b.dataset.ver);
   });
+  function verParecidos(i) {
+    semillas = [i]; mostrarModo("semilla"); dibujarSemillas(); recomendar();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  // "Ver en la red": esconde los paneles; la barra de abajo vuelve. Se recuerda dónde estaba la página.
+  let scrollAntes = 0;
+  function explorarRed(on, elegido) {
+    if (on) scrollAntes = scrollY;
+    document.body.classList.toggle("solo-red", on); $("solo-barra").classList.toggle("oculto", !on);
+    red.explorar(on, i => explorarRed(false, i));
+    if (elegido != null) verParecidos(elegido); else if (!on) scrollTo(0, scrollAntes);
+  }
+  $("solo-ayuda").textContent = matchMedia("(hover: hover)").matches ? "Pasá el mouse por los puntos; clic para ver parecidos." : "Tocá un punto para ver cuál es.";
+  document.addEventListener("click", e => { if (e.target.closest("[data-solo-red]")) explorarRed(true); });
+  $("solo-volver").addEventListener("click", () => explorarRed(false));
+  addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("solo-red")) explorarRed(false); });
 
   /* ---------------------------------------------------------------- filtros comunes */
   function filtrosHTML(pref, opciones) {
@@ -859,7 +888,7 @@
       const q = (a, p) => a[Math.floor(p * (a.length - 1))];
       const xs = nodos.map(i => D.x[i]).sort((a, b) => a - b), ys = nodos.map(i => D.y[i]).sort((a, b) => a - b);
       const [x0, x1, y0, y1] = [q(xs, .03), q(xs, .97), q(ys, .03), q(ys, .97)];
-      esc_ = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.95; cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+      esc_ = Math.max(W / (x1 - x0), H / (y1 - y0));   // cubre toda la pantalla, aunque recorte los bordes cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
       apuntar();
     }
     function apuntar() {
@@ -867,7 +896,8 @@
       const xs = camIds.map(i => D.x[i]), ys = camIds.map(i => D.y[i]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       metaX = (x0 + x1) / 2; metaY = (y0 + y1) / 2;
-      metaS = Math.max(1, Math.min(6, W * .7 / ((x1 - x0) * esc_ || 1), H * .6 / ((y1 - y0) * esc_ || 1)));
+      // puede alejarse (.25): con la red cubriendo la pantalla, en celular la selección no entraría
+      metaS = Math.max(.25, Math.min(6, W * .7 / ((x1 - x0) * esc_ || 1), H * .6 / ((y1 - y0) * esc_ || 1)));
       if (quieto) { camS = metaS; camX = metaX; camY = metaY; }
     }
     function enfocar(ids, nombre = "") { camIds = ids; etiqueta = nombre; apuntar(); }
@@ -900,6 +930,11 @@
       ctx.globalAlpha = 1;
       for (const i of foco) { if (!idx.has(i)) continue; const [x, y] = P[idx.get(i)];
         const r = 5 + (deriva ? 1.5 * Math.sin(t * .004) : 0); ctx.fillStyle = brillo; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+      // explorando la red: el nombre de cada perfume de la selección
+      if (solo) {
+        ctx.font = "600 12px Segoe UI, sans-serif"; ctx.fillStyle = `rgb(${cN})`;
+        for (const i of foco) if (idx.has(i)) { const [x, y] = P[idx.get(i)]; ctx.fillText(D.nombre[i], x + 9, y + 4); }
+      }
       // el nombre de la constelación, arriba del resultado más alto
       if (etiqueta && camIds.length && W >= 700) {   // en celular el panel la tapa; el nombre ya está en el título
         const top = camIds.filter(i => idx.has(i)).map(i => P[idx.get(i)]).sort((a, b) => a[1] - b[1])[0];
@@ -917,15 +952,38 @@
     }
     let ultP = [];
     // hover: solo donde no hay paneles encima (el canvas queda detrás)
+    const cercano = (x, y, rad) => { let mejor = -1, d = rad * rad;
+      for (let k = 0; k < ultP.length; k++) { if (alfa[k] < .3) continue; const dx = ultP[k][0] - x, dy = ultP[k][1] - y, dd = dx * dx + dy * dy; if (dd < d) { d = dd; mejor = k; } }
+      return mejor; };
+    function mostrarTip(k, x, y) {
+      hover = k; sucio = true;
+      if (k < 0) { tip.style.display = "none"; return; }
+      const i = nodos[k];
+      tip.innerHTML = `<b>${esc(D.nombre[i])}</b><br><small>${esc(D.casas[D.casa[i]])}</small>${solo ? `<br><small style="color:var(--link-color)">${tactil ? "Tocá de nuevo" : "Hacé clic"} para ver parecidos</small>` : ""}`;
+      tip.style.display = "block"; tip.style.left = Math.max(8, Math.min(innerWidth - 270, x + 14)) + "px"; tip.style.top = (y + 14) + "px";
+    }
     addEventListener("mousemove", e => {
-      if (e.target !== cv && e.target.tagName !== "MAIN") { if (hover !== -1) { hover = -1; tip.style.display = "none"; } return; }
-      let mejor = -1, d = 100;
-      for (let k = 0; k < ultP.length; k++) { if (alfa[k] < .3) continue; const dx = ultP[k][0] - e.clientX, dy = ultP[k][1] - e.clientY, dd = dx * dx + dy * dy; if (dd < d) { d = dd; mejor = k; } }
-      hover = mejor;
-      if (mejor >= 0) { const i = nodos[mejor]; tip.innerHTML = `<b>${esc(D.nombre[i])}</b><br><small>${esc(D.casas[D.casa[i]])}</small>`;
-        tip.style.display = "block"; tip.style.left = Math.min(innerWidth - 270, e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
-      else tip.style.display = "none";
+      if (tactil) return;
+      if (e.target !== cv && e.target.tagName !== "MAIN") { if (hover !== -1) mostrarTip(-1); return; }
+      mostrarTip(cercano(e.clientX, e.clientY, 10), e.clientX, e.clientY);
     });
+    // explorando la red: clic (o segundo toque) en un perfume abre sus parecidos
+    let solo = false, tactil = false, antesCam = [[], ""];
+    cv.addEventListener("pointerdown", e => { tactil = e.pointerType !== "mouse"; });
+    cv.addEventListener("click", e => {
+      if (!solo) return;
+      const k = cercano(e.clientX, e.clientY, tactil ? 24 : 10);
+      if (k >= 0 && (!tactil || k === hover)) { mostrarTip(-1); alElegir(nodos[k]); }
+      else mostrarTip(k, e.clientX, e.clientY);
+    });
+    let alElegir = () => {};
+    function explorar(on, elegir) {
+      solo = on; sucio = true; mostrarTip(-1);
+      // el resto de la red, más visible (y al alcance del mouse) mientras se explora
+      if (foco.size) for (let k = 0; k < nodos.length; k++) if (!foco.has(nodos[k])) meta[k] = on ? .45 : .18;
+      if (on) { alElegir = elegir; antesCam = [camIds, etiqueta]; if (!camIds.length && foco.size) enfocar([...foco]); }
+      else enfocar(...antesCam);
+    }
     // En el paso a paso, cada respuesta apaga los que no encajan: quedan prendidos cada vez menos
     const FRACCION = [1, 1, .55, .35, .22, .12, .07, .04];   // la primera pregunta (para quién) no filtra
     function filtrar(fn, hasta) {
@@ -953,7 +1011,7 @@
       }
       return e;
     }
-    return { init, filtrar, resaltar, enfocar, conVecinos };
+    return { init, filtrar, resaltar, enfocar, conVecinos, explorar };
   })();
 
   /* ---------------------------------------------------------------- arranque */
