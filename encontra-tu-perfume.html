@@ -135,8 +135,8 @@
   .filtros label { display: inline-flex; align-items: center; gap: 6px; }
   .opciones.cuatro { grid-template-columns: repeat(4, 1fr); }   /* aromas: 16 opciones en filas de 4 */
   /* ancho fijo para el valor: si cambia de ancho al arrastrar, la barra se corre bajo el dedo */
-  .filtros .barra b { flex: none; width: 3.2em; text-align: right; color: var(--heading-color); }
-  .filtros .barra.precio b { width: 5.4em; text-align: left; }   /* "sin límite" es el más largo */
+  .filtros .barra b { flex: none; width: 3.2em; text-align: right; white-space: nowrap; color: var(--heading-color); }
+  .filtros .barra.precio b { width: 6em; text-align: left; }   /* "sin límite" es el más largo */
   .filtros .barra input { width: 150px; accent-color: var(--link-color); cursor: pointer; }
   .filtros select {
     font: inherit; font-size: .86rem; padding: 5px 8px; border-radius: 8px;
