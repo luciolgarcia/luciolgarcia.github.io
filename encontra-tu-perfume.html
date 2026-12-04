@@ -203,7 +203,6 @@
   .prenda small { color: var(--tenue); font-size: .74rem; }
   .prenda .est { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--tenue); }
   .transicion small { display: block; font-size: 1rem; letter-spacing: 0; font-weight: 600; color: var(--link-color); margin-top: 4px; }
-  .compartir .aviso { font-size: .84rem; color: var(--ok-tx); }
   .nota { font-size: .8rem; color: var(--tenue); margin-top: 12px; }
   .vacio { padding: 20px 0; color: var(--tenue); }
   .cargando { text-align: center; padding: 40px 0; color: var(--tenue); }
@@ -268,12 +267,9 @@
       <div class="transicion" id="transicion"></div>
       <div class="filtros" id="quiz-filtros"></div>
       <div class="resultados" id="quiz-lista"></div>
-      <div class="acciones compartir" style="margin-top:18px">
+      <div class="acciones" style="margin-top:18px">
         <button class="btn sec" id="q-volver"><i class="fas fa-rotate-left"></i> Empezar de nuevo</button>
-        <button class="btn sec" data-compartir="link" data-de="quiz"><i class="fas fa-link"></i> Copiar link</button>
-        <button class="btn sec" data-compartir="img" data-de="quiz"><i class="fas fa-image"></i> Descargar imagen</button>
         <button class="btn sec" data-solo-red><i class="fas fa-circle-nodes"></i> Ver en la red</button>
-        <span class="aviso"></span>
       </div>
       <p class="nota">Stock ilustrativo: las ubicaciones son de ejemplo.</p>
     </div>
@@ -294,11 +290,9 @@
     <div class="panel oculto" id="sem-res">
       <div class="filtros" id="sem-filtros"></div>
       <div class="resultados" id="sem-lista"></div>
-      <div class="acciones compartir" style="margin-top:16px"><button class="btn sec oculto" id="sem-mas">Mostrar más</button>
-        <button class="btn sec" data-compartir="link" data-de="semilla"><i class="fas fa-link"></i> Copiar link</button>
-        <button class="btn sec" data-compartir="img" data-de="semilla"><i class="fas fa-image"></i> Descargar imagen</button>
+      <div class="acciones" style="margin-top:16px"><button class="btn sec oculto" id="sem-mas">Mostrar más</button>
         <button class="btn sec" data-solo-red><i class="fas fa-circle-nodes"></i> Ver en la red</button>
-        <span class="aviso"></span></div>
+        </div>
       <p class="nota">Stock ilustrativo: las ubicaciones son de ejemplo.</p>
     </div>
     <div class="panel oculto" id="sem-armario"></div>
@@ -619,7 +613,6 @@
     dibujarArmario([...lista].sort((a, b) => puntos.get(b) - puntos.get(a)));
     lista.sort((a, b) => clave(a) - clave(b) || puntos.get(b) - puntos.get(a));
     const total = lista.length; lista = lista.slice(0, mostrar);
-    compartible.semilla = { lista, titulo: `Parecidos a ${D.nombre[semillas[0]]}`, sub: semillas.length > 1 ? `y a ${semillas.slice(1).map(s => D.nombre[s]).join(" y ")}` : D.casas[D.casa[semillas[0]]] };
     $("sem-lista").innerHTML = lista.length ? lista.map(j => { const m = motivo.get(j); return tarjeta(j, porque(m.r, m.s)); }).join("")
       : `<div class="vacio">No quedó ninguno con esos filtros. Probá sacar alguno.</div>`;
     $("sem-mas").classList.toggle("oculto", total <= mostrar || mostrar >= 15);
@@ -817,7 +810,6 @@
     // tu constelación: la red se acerca a los resultados y los une
     const nombre = lista.length ? nombreConstelacion(lista) : "";
     $("transicion").innerHTML = lista.length ? `Tu constelación<small>${esc(nombre)}</small>` : "";
-    compartible.quiz = { lista, titulo: nombre, sub: resp.para === "regalo" ? "Ideas para regalar" : "Mis perfumes" };
     ponerHash("q=" + PREGUNTAS.filter(p => resp[p.id] != null).map(p => p.id + ":" + [].concat(resp[p.id]).join(".")).join(","));
     red.resaltar([], lista); red.enfocar(lista, nombre);
   }
@@ -842,9 +834,8 @@
 
   const famTop = i => { const f = D.fam[i] || []; let m = 0; f.forEach((v, k) => { if (v > f[m]) m = k; }); return m; };
 
-  /* ---------------------------------------------------------------- compartir */
+  /* ---------------------------------------------------------------- link */
   // Las respuestas o las semillas van en el link (#q=… o #s=…): abrirlo reproduce los resultados.
-  const compartible = { quiz: null, semilla: null };
   const ponerHash = h => history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
   function leerHash() {
     const h = decodeURIComponent(location.hash.slice(1));
@@ -862,45 +853,6 @@
     }
     return false;
   }
-  function descargarImagen({ lista, titulo, sub }) {
-    const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
-    const g = c.getContext("2d"), css = getComputedStyle(document.body), col = v => css.getPropertyValue(v).trim();
-    const fuente = '"Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-    g.fillStyle = col("--bg-color"); g.fillRect(0, 0, W, H);
-    // el aura del conjunto: promedio de las familias de los resultados
-    g.filter = "blur(50px)";
-    for (const a of capasAura(famMedia(lista), titulo).reverse()) {
-      const x = a.x / 100 * W, y = 60 + a.y / 100 * 520, r = a.r / 100 * W * .75, gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, a.col); gr.addColorStop(1, a.col + "00"); g.fillStyle = gr; g.fillRect(0, 0, W, 720);
-    }
-    g.filter = "none";
-    const texto = (t, x, y, tam, peso, color, ancho = W - 160) => {
-      g.font = `${peso} ${tam}px ${fuente}`; g.fillStyle = color;
-      if (g.measureText(t).width > ancho) { while (g.measureText(t + "…").width > ancho) t = t.slice(0, -1); t += "…"; }
-      g.fillText(t, x, y);
-    };
-    texto(titulo, 80, 740, 62, 700, col("--heading-color"));
-    texto(sub, 80, 800, 34, 400, col("--tenue"));
-    lista.slice(0, 3).forEach((i, k) => {
-      const y = 920 + k * 120;
-      g.fillStyle = COL_FAM[famTop(i)]; g.beginPath(); g.arc(98, y - 16, 14, 0, 6.283); g.fill();
-      texto(D.nombre[i], 134, y, 46, 700, col("--text-color"), W - 220);
-      texto(D.casas[D.casa[i]], 134, y + 44, 30, 400, col("--tenue"), W - 220);
-    });
-    texto("Encontrá tu perfume · luciolgarcia.github.io", 80, H - 60, 28, 400, col("--tenue"));
-    c.toBlob(b => {
-      const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "mi-perfume.png";
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    });
-  }
-  document.addEventListener("click", e => {
-    const b = e.target.closest("[data-compartir]"); if (!b) return;
-    const x = compartible[b.dataset.de], aviso = b.parentElement.querySelector(".aviso");
-    if (!x || !x.lista.length) return;
-    if (b.dataset.compartir === "img") return descargarImagen(x);
-    const ok = t => { aviso.textContent = t; setTimeout(() => aviso.textContent = "", 2500); };
-    navigator.clipboard.writeText(location.href).then(() => ok("Link copiado."), () => ok(location.href));
-  });
 
   /* ---------------------------------------------------------------- modos */
   let modo = "quiz";
