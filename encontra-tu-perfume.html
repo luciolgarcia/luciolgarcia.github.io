@@ -142,7 +142,7 @@
   /* aura: acuarela con los colores de sus familias */
   .aura-caja { position: relative; cursor: help; outline: none; }
   .aura { height: 58px; border-radius: 10px; overflow: hidden; position: relative; }
-  .aura i { position: absolute; inset: -25%; filter: blur(12px); transition: transform .8s; }
+  .aura i { position: absolute; inset: -25%; filter: blur(5px) saturate(1.15); transition: transform .8s; }
   .aura-caja:hover .aura i, .aura-caja:focus .aura i { transform: scale(1.12) rotate(8deg); }
   .dist {
     display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 6; margin-top: 6px;
@@ -309,7 +309,10 @@
   const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const fmt = n => n.toLocaleString("es-UY");
   // colores de las 11 familias (los mismos tonos del mapa)
-  const COL_FAM = ["#d4b46c","#d48dab","#e0998d","#c5a689","#9dc392","#dba87d","#84c29c","#7fb0d1","#b096cc","#c7af7b","#a07c64","#8f97a6"];
+  // un color reconocible por familia: cítrico amarillo, floral rosa, frutal naranja, gourmand caramelo,
+  // amaderado marrón, especiado rojo, aromático verde, fresco azul, almizclado violeta, ámbar dorado,
+  // cuero casi negro, tabaco oliva
+  const COL_FAM = ["#f2c200","#e8559b","#ff7a2f","#c98b4e","#8b5a2b","#d62828","#3c9f4a","#1e88d6","#9466d6","#e09a00","#4a2f2a","#7d7a35"];
 
   let D = null, N = 0, NOMBRE_N = [];
 
