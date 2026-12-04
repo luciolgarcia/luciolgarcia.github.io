@@ -337,8 +337,31 @@
   // cuero casi negro, tabaco oliva
   const COL_FAM = ["#f2c200","#e8559b","#ff7a2f","#c98b4e","#8b5a2b","#d62828","#3c9f4a","#1e88d6","#9466d6","#e09a00","#4a2f2a","#7d7a35"];
 
-  // acordes que se ofrecen como aroma en el paso a paso: [nombre en los datos, texto, color]
-  const ACORDES_QUIZ = [["Oud", "Oud", "#6a1b4d"], ["Avainillado", "Vainilla", "#ecd49a"], ["Rosas", "Rosas", "#c2185b"], ["Iris", "Iris", "#5b6fd6"]];
+  /* Aromas del paso a paso además de las familias: [tipo, nombres en los datos, texto, color].
+     "a": un acorde, suma si está entre los tres principales del perfume (más cuanto más arriba).
+     "n": una nota, suma si está en su pirámide; vale cualquier nota que empiece con alguno de los
+     nombres (vetiver también toma "vetiver de Haití"). Las notas cubren mucho más que los acordes:
+     pachulí es nota en 6.571 perfumes y acorde principal en 914. */
+  const AROMAS_QUIZ = [
+    ["a", ["Oud"], "Oud", "#6a1b4d"], ["a", ["Avainillado"], "Vainilla", "#ecd49a"], ["a", ["Rosas"], "Rosas", "#c2185b"], ["a", ["Iris"], "Iris", "#5b6fd6"],
+    ["n", ["pachulí"], "Pachulí", "#4e5d2a"], ["n", ["vetiver"], "Vetiver", "#6b8e23"], ["n", ["lavanda"], "Lavanda", "#8e7cc3"], ["n", ["coco"], "Coco", "#d9c7a7"],
+    ["n", ["sándalo"], "Sándalo", "#b07a4f"], ["n", ["jazmín"], "Jazmín", "#e8d36b"], ["n", ["nardo"], "Nardos", "#f0a8c0"], ["n", ["neroli", "azahar"], "Neroli", "#f5a623"],
+    ["n", ["incienso"], "Incienso", "#8c8c8c"], ["n", ["café"], "Café", "#4b2e1e"], ["n", ["canela"], "Canela", "#b5523b"], ["n", ["pimienta"], "Pimienta", "#9b1c1c"],
+    ["n", ["caramelo"], "Caramelo", "#c0782b"], ["n", ["almendra"], "Almendra", "#d8b98a"], ["n", ["cereza"], "Cereza", "#9e1030"], ["n", ["té"], "Té", "#7a8f3a"],
+  ];
+  // para cada aroma, el conjunto de índices (de acordes o de notas) que lo representan; se arma al cargar
+  let AROMAS_IDX = [];
+  function armarAromas() {
+    const ac = D.acordes.map(x => x.toLowerCase()), no = D.notas.map(x => x.toLowerCase());
+    AROMAS_IDX = AROMAS_QUIZ.map(([t, nombres]) => new Set((t === "a" ? ac : no).flatMap((x, k) =>
+      nombres.some(n => t === "a" ? x === n.toLowerCase() : x === n || x.startsWith(n + " ")) ? [k] : [])));
+  }
+  // cuánto de un aroma tiene el perfume i (de 0 a 1, como la parte de una familia)
+  function parteAroma(i, k) {
+    const s = AROMAS_IDX[k];
+    if (AROMAS_QUIZ[k][0] === "a") { const pos = (D.ac[i] || []).findIndex(a => s.has(a)); return pos < 0 ? 0 : [.6, .45, .3][pos]; }
+    return (D.pir[i] || []).some(nivel => nivel.some(n => s.has(n))) ? .45 : 0;
+  }
   let D = null, N = 0, NOMBRE_N = [];
 
   /* ---------------------------------------------------------------- stock ilustrativo */
@@ -630,7 +653,7 @@
     { id: "genero", t: "¿Para quién es?", tr: "¿Qué estilo busca?", ops: [["0", "Femenino"], ["2", "Masculino"], ["1", "Sin género", "unisex"], ["x", "Me da igual"]] },
     { id: "estacion", t: "¿En qué época lo vas a usar más?", tr: "¿En qué época lo va a usar más?", ops: [["0", "Invierno"], ["1", "Primavera"], ["2", "Verano"], ["3", "Otoño"], ["x", "Todo el año"]] },
     { id: "momento", t: "¿De día o de noche?", ops: [["4", "De día"], ["5", "De noche"], ["x", "Las dos"]] },
-    { id: "familias", t: "¿Qué aromas te atraen?", tr: "¿Qué aromas le gustan?", sub: "Elegí hasta tres.", multi: 3, ops: null },
+    { id: "familias", t: "¿Qué aromas te atraen?", tr: "¿Qué aromas le gustan?", sub: "Elegí hasta cinco.", multi: 5, ops: null },
     { id: "casa", t: "¿Tenés alguna casa preferida?", tr: "¿Tiene alguna casa preferida?", sub: "Muchas casas tienen una firma: un aroma que usan mucho más que el resto.", ops: null },
     { id: "intensidad", t: "¿Cuánto querés que se note?", ops: [["0.4", "Suave y cercano", "casi solo para quien lo usa"], ["1.1", "Equilibrado", "se nota sin invadir"], ["2", "Que deje estela", "que lo sientan al pasar"]] },
     { id: "precio", t: "¿Qué presupuesto tenés?", ops: [["2.5", "Accesible"], ["3.5", "Intermedio"], ["5", "Sin límite"]] },
@@ -669,7 +692,7 @@
     if (p.id === "casa") return [["x", "Ninguna en particular"], ...CASAS_FIRMA.map(c => [String(c.i), c.nombre, c.firma])];
     // las familias y, en una fila más, acordes populares que quedan escondidos dentro de una familia
     return [...D.familias.map((f, k) => [String(k), f, "", COL_FAM[k]]),
-            ...ACORDES_QUIZ.map(([a, txt, col]) => ["a" + D.acordes.indexOf(a), txt, "", col]).filter(o => o[0] !== "a-1")];
+            ...AROMAS_QUIZ.map(([, , txt, col], k) => ["x" + k, txt, "", col]).filter((_, k) => AROMAS_IDX[k].size)];
   }
   function dibujarPaso() {
     const p = PREGUNTAS[paso], v = resp[p.id];
@@ -726,9 +749,9 @@
     const mom = r("momento");
     if (mom != null && mom !== "x") { s += (uso[+mom] || 0) / 100; w += 1; }
     const fam = r("familias");
-    if (fam && fam.length) { const f = D.fam[i] || []; const tot = f.reduce((a, b) => a + b, 0) || 1, ac = D.ac[i] || [];
-      // una familia aporta su parte del perfume; un acorde, según dónde esté entre los tres principales
-      const parte = k => k[0] === "a" ? ([.6, .45, .3][ac.indexOf(+k.slice(1))] || 0) : (f[+k] || 0) / tot;
+    if (fam && fam.length) { const f = D.fam[i] || []; const tot = f.reduce((a, b) => a + b, 0) || 1;
+      // una familia aporta su parte del perfume; un acorde o una nota, lo que diga parteAroma
+      const parte = k => k[0] === "x" ? parteAroma(i, +k.slice(1)) : (f[+k] || 0) / tot;
       s += 3 * Math.min(1, fam.reduce((a, k) => a + parte(k), 0) * 1.6); w += 3; }
     const casa = r("casa");
     if (casa != null && casa !== "x") { s += 2 * (D.casa[i] === +casa ? 1 : 0.6 * coseno(D.fam[i], perfilDe(+casa))); w += 2; }
@@ -771,9 +794,9 @@
       if (resp.momento && resp.momento !== "x") cuando.push(resp.momento === "4" ? "el día" : "la noche");
       // aromas: solo los elegidos que de verdad pesan en este perfume (10 % o más)
       const f = D.fam[i] || [], tot = f.reduce((a, b) => a + b, 0) || 1;
-      // (un acorde elegido, si está entre sus tres principales)
-      const aromas = (resp.familias || []).filter(k => k[0] === "a" ? (D.ac[i] || []).includes(+k.slice(1)) : f[+k] / tot >= 0.1)
-        .map(k => (k[0] === "a" ? D.acordes[+k.slice(1)] : D.familias[+k]).toLowerCase());
+      // (un acorde o una nota elegidos, si el perfume los tiene)
+      const aromas = (resp.familias || []).filter(k => k[0] === "x" ? parteAroma(i, +k.slice(1)) > 0 : f[+k] / tot >= 0.1)
+        .map(k => (k[0] === "x" ? AROMAS_QUIZ[+k.slice(1)][2] : D.familias[+k]).toLowerCase());
       let txt = "";
       if (cuando.length) txt = `Los usuarios lo recomiendan para ${lista_y(cuando)}` + (aromas.length ? ` y lo describen como ${lista_y(aromas)}.` : ".");
       else if (aromas.length) txt = `Los usuarios lo describen como ${lista_y(aromas)}.`;
@@ -1105,7 +1128,7 @@
     fetch("htmls_perfumes/datos/analisis.json").then(r => r.ok ? r.json() : null),
   ]).then(([datos, analisis]) => {
     D = datos; N = D.nombre.length;
-    armarCasasFirma(analisis);
+    armarCasasFirma(analisis); armarAromas();
     NOMBRE_N = D.nombre.map((n, i) => norm(n + " " + D.casas[D.casa[i]]));
     $("cargando").classList.add("oculto");
     fSem.donde = "todo";
