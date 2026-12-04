@@ -183,13 +183,14 @@
   .tarjeta .ver { align-self: flex-start; border: 0; background: none; color: var(--link-color); font: inherit; font-size: .85rem; cursor: pointer; padding: 0; }
   .tarjeta .ver:hover { color: var(--link-hover); text-decoration: underline; }
   /* cómo evoluciona en la piel */
-  .piel summary { cursor: pointer; font-size: .84rem; color: var(--link-color); }
-  .piel-barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sidebar-bg); margin: 10px 0 3px; }
-  .piel-barra span { background: var(--heading-color); }
-  .piel-barra span:nth-child(1) { opacity: .35; } .piel-barra span:nth-child(2) { opacity: .65; }
-  .piel-esc { display: flex; justify-content: space-between; font-size: .7rem; color: var(--tenue); }
-  .piel-cols { display: grid; gap: 8px; font-size: .78rem; margin-top: 8px; }
-  .piel-cols b { display: block; color: var(--heading-color); font-size: .74rem; }
+  .piel-tit { font-size: .84rem; font-weight: 600; color: var(--heading-color); }
+  .piel-tit span { font-weight: 400; color: var(--tenue); }
+  .piel-linea { display: grid; gap: 0 6px; font-size: .78rem; margin-top: 6px; line-height: 1.35; }
+  /* el tramo de cada etapa: se intensifica de salida a fondo, como el perfume que se asienta */
+  .etapa i { display: block; height: 6px; background: var(--heading-color); margin-bottom: 4px; border-radius: 3px; }
+  .etapa.e0 i { opacity: .3; } .etapa.e1 i { opacity: .6; }
+  .etapa small { display: block; font-size: .7rem; color: var(--tenue); }
+  .etapa b { display: block; color: var(--heading-color); font-size: .74rem; }
 
   /* armario por estación */
   .armario { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
@@ -217,8 +218,8 @@
     .filtros .votos input { flex: 1; width: auto; min-width: 0; }
     #solo-barra { padding-left: 8px; white-space: nowrap; }
     /* en celular, nada por debajo de .85rem */
-    .chip, .badge, .porque, .stock, .nota, .piel summary, .piel-cols, .piel-cols b, .datos, .filtros, .filtros select,
-    .seg button, .opcion small, .pregunta-n, .prenda small, .prenda .est, .piel-esc, .aura-pista, .dist { font-size: .85rem; }
+    .chip, .badge, .porque, .stock, .nota, .piel-tit, .piel-linea, .etapa b, .etapa small, .datos, .filtros, .filtros select,
+    .seg button, .opcion small, .pregunta-n, .prenda small, .prenda .est, .aura-pista, .dist { font-size: .85rem; }
   }
   @media (prefers-reduced-motion: reduce) { .opcion { transition: none; } }
 </style>
@@ -435,15 +436,19 @@
     const l = D.long[i], t = l ? l.reduce((a, b) => a + (b || 0), 0) : 0;
     const h = t ? l.reduce((a, b, k) => a + (b || 0) * HORAS[k], 0) / t : null;
     if (!cols.length && h == null) return "";
-    let barra = "";
-    if (h != null) {
-      // la salida dura poco; el corazón, un tercio; el resto es fondo. La escala va de 0 a 14 horas.
-      const s = Math.min(.5, h * .1), c = h * .35, pc = x => (x / 14 * 100).toFixed(1) + "%", hr = Math.round(h);
-      barra = `<div class="piel-barra"><span style="width:${pc(s)}" title="salida"></span><span style="width:${pc(c)}" title="corazón"></span><span style="width:${pc(h - s - c)}" title="fondo"></span></div>
-        <div class="piel-esc"><span>0 h</span><span>Dura ${hr <= 1 ? "alrededor de una hora" : `unas ${hr} horas`}</span><span>14 h</span></div>`;
-    }
-    return `<details class="piel"><summary>Cómo evoluciona en la piel</summary>${barra}
-      <div class="piel-cols" style="grid-template-columns:repeat(${cols.length || 1},1fr)">${cols.map(([n, a]) => `<div><b>${n}</b>${nombres(a) || "—"}</div>`).join("")}</div></details>`;
+    // Línea de tiempo: cada etapa con su tramo de horas y sus notas debajo. La salida dura poco
+    // (hasta media hora), el corazón un tercio de lo que dura y el resto es fondo. Los tramos van
+    // del mismo ancho: la salida, a escala, sería una raya ilegible.
+    const t_ = x => x < 1 ? `${Math.max(5, Math.round(x * 60 / 5) * 5)} min` : `${Math.round(x)} h`;
+    let tramos = [];
+    if (h != null) { const s = Math.min(.5, h * .1), c = s + h * .35; 
+      // "4 a 10 h" y no "4 h a 10 h": la unidad va una sola vez si las dos puntas la comparten
+      const de = (a, b) => { const [x, y] = [t_(a), t_(b)], u = x.split(" ")[1]; return u === y.split(" ")[1] ? `${x.split(" ")[0]} a ${y}` : `${x} a ${y}`; };
+      tramos = [`0 a ${t_(s)}`, de(s, c), de(c, h)]; }
+    const dura = h == null ? "" : `<span>dura ${Math.round(h) <= 1 ? "alrededor de una hora" : `unas ${Math.round(h)} horas`}</span>`;
+    return `<div class="piel"><div class="piel-tit">Cómo evoluciona en la piel ${dura}</div>
+      ${cols.length ? `<div class="piel-linea" style="grid-template-columns:repeat(${cols.length},1fr)">${cols.map(([n, a], k) =>
+        `<div class="etapa e${cols.length === 1 ? 2 : k}"><i></i>${cols.length === 3 && tramos[k] ? `<small>${tramos[k]}</small>` : ""}<b>${n}</b>${nombres(a) || "—"}</div>`).join("")}</div>` : ""}</div>`;
   }
   const cabeza = i => `<div><h3>${esc(D.nombre[i])}</h3><div class="casa">${esc(D.casas[D.casa[i]])}${D.anio[i] ? " · " + D.anio[i] : ""}</div></div>
     <div class="chips">${D.farm[i] ? `<span class="badge cat">En farmacia</span>` : ""}${(D.ac[i] || []).map(a => `<span class="chip">${esc(D.acordes[a].toLowerCase())}</span>`).join("")}</div>`;
@@ -504,7 +509,8 @@
         <input type="range" data-f="votos" min="0" max="${PASOS_VOTOS.length - 1}" step="1" value="${k}" aria-label="Mínimo de votos"></label>`;
     }
     h += `<label>Stock de ejemplo en <select data-f="depto"><option value="">todo el país</option>${DEPTOS.map(d => `<option>${esc(d)}</option>`).join("")}</select></label>`;
-    if (opciones.conOrden) h += `<label>Ordenar por <select data-f="orden"><option value="parecido">más parecido</option><option value="rating">mejor puntuado</option><option value="precio">más accesible</option><option value="anio">más nuevo</option></select></label>
+    if (opciones.ordenQuiz) h += `<label>Ordenar por <select data-f="orden"><option value="afin">más afín</option><option value="precio">más accesible</option><option value="caro">más caro</option></select></label>`;
+    if (opciones.conOrden) h += `<label>Ordenar por <select data-f="orden"><option value="parecido">más parecido</option><option value="rating">mejor puntuado</option><option value="precio">más accesible</option><option value="caro">más caro</option><option value="anio">más nuevo</option></select></label>
       <label><input type="checkbox" data-f="otra"> Otra casa</label>`;
     const cont = $(pref); cont.innerHTML = h;
     return cont;
@@ -599,7 +605,8 @@
     let lista = [...puntos.keys()].filter(j => pasa(j, fSem) && !(fSem.otra && casasSem.has(D.casa[j])));
     const clave = {
       parecido: j => -puntos.get(j), rating: j => -(D.rating[j] || 0),
-      precio: j => D.precio[j] == null ? 9 : D.precio[j], anio: j => -(D.anio[j] || 0)
+      precio: j => D.precio[j] == null ? 9 : D.precio[j], caro: j => D.precio[j] == null ? 9 : -D.precio[j],
+      anio: j => -(D.anio[j] || 0)
     }[fSem.orden];
     dibujarArmario([...lista].sort((a, b) => puntos.get(b) - puntos.get(a)));
     lista.sort((a, b) => clave(a) - clave(b) || puntos.get(b) - puntos.get(a));
@@ -766,8 +773,8 @@
     $("transicion").classList.remove("oculto");
     fQuiz.donde = resp.para === "regalo" ? "farm" : "todo";   // para regalar: lo que se consigue
     // por defecto, perfumes conocidos (100 votos o más); para regalar, todo lo de farmacia
-    fQuiz.votos = resp.para === "regalo" ? 0 : 100;
-    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde, votos: fQuiz.votos }), fQuiz);
+    fQuiz.votos = resp.para === "regalo" ? 0 : 100; fQuiz.orden = "afin";
+    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde, votos: fQuiz.votos, ordenQuiz: true }), fQuiz);
     $("quiz-filtros").querySelector('[data-f="precio"]').closest("label").classList.add("oculto");
     listaQuiz();
   }
@@ -779,11 +786,16 @@
     }
     orden.sort((a, b) => b[1] - a[1]);
     // como mucho dos por casa, para que no salgan seis ediciones del mismo perfume
-    const porCasa = new Map(), lista = [];
+    const porCasa = new Map(); let lista = [];
     for (const [i] of orden) {
       const c = D.casa[i], n = porCasa.get(c) || 0; if (n >= (resp.casa && +resp.casa === c ? 3 : 2)) continue;
-      porCasa.set(c, n + 1); lista.push(i); if (lista.length === 6) break;
+      porCasa.set(c, n + 1); lista.push(i); if (lista.length === 30) break;
     }
+    // ordenar por precio elige entre los 30 que mejor encajan; si no, quedan los 6 más afines
+    // (sin dato de precio, al final en los dos órdenes; sort es estable: a igual precio, el más afín primero)
+    if (fQuiz.orden === "precio") lista.sort((a, b) => (D.precio[a] ?? 9) - (D.precio[b] ?? 9));
+    if (fQuiz.orden === "caro") lista.sort((a, b) => (D.precio[b] ?? -9) - (D.precio[a] ?? -9));
+    lista = lista.slice(0, 6);
     const lista_y = a => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : (a[0] || "");
     const motivo = i => {
       // para cuándo: época y momento del día que eligió
