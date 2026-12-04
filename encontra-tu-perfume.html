@@ -41,7 +41,9 @@
   #red { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; }
   /* "Ver en la red": se esconden los paneles y queda la red para explorar */
   body.solo-red main { display: none; }
-  body.solo-red #red { cursor: pointer; }
+  body.solo-red #red { cursor: grab; touch-action: none; }
+  body.solo-red #red:active { cursor: grabbing; }
+  #solo-barra .btn { white-space: nowrap; flex-shrink: 0; }
   #solo-barra { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center;
     background: var(--vidrio); border: 1px solid var(--border-color); border-radius: 30px; padding: 8px 8px 8px 18px; box-shadow: 0 6px 20px rgba(0,0,0,.15);
     font-size: .88rem; color: var(--tenue); max-width: calc(100vw - 32px); }
@@ -298,6 +300,7 @@
 
 <div id="solo-barra" class="oculto">
   <span id="solo-ayuda"></span>
+  <button class="btn sec" id="solo-centrar"><i class="fas fa-crosshairs"></i> Centrar</button>
   <button class="btn" id="solo-volver"><i class="fas fa-xmark"></i> Volver a los resultados</button>
 </div>
 
@@ -454,9 +457,10 @@
     red.explorar(on, i => explorarRed(false, i));
     if (elegido != null) verParecidos(elegido); else if (!on) scrollTo(0, scrollAntes);
   }
-  $("solo-ayuda").textContent = matchMedia("(hover: hover)").matches ? "Pasá el mouse por los puntos; clic para ver parecidos." : "Tocá un punto para ver cuál es.";
+  $("solo-ayuda").textContent = matchMedia("(hover: hover)").matches ? "Arrastrá para moverte y usá la rueda para el zoom. Clic en un punto: sus parecidos." : "Tocá un punto para ver cuál es.";
   document.addEventListener("click", e => { if (e.target.closest("[data-solo-red]")) explorarRed(true); });
   $("solo-volver").addEventListener("click", () => explorarRed(false));
+  $("solo-centrar").addEventListener("click", () => red.centrar());
   addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("solo-red")) explorarRed(false); });
 
   /* ---------------------------------------------------------------- filtros comunes */
@@ -874,7 +878,12 @@
       sucio = true;
     }
     let idx = new Map();
-    function agregarIndice() { idx = new Map(nodos.map((i, k) => [i, k])); }
+    // cada punto con el color de su familia predominante (gris si no tiene)
+    let colNodo = [];
+    function agregarIndice() {
+      idx = new Map(nodos.map((i, k) => [i, k]));
+      colNodo = nodos.map(i => (D.fam[i] || []).some(v => v > 0) ? COL_FAM[famTop(i)] : "#8f97a6");
+    }
     function asegurar(ids) {   // si un resultado no está dibujado, se suma a la red
       let nuevo = false;
       for (const i of ids) if (!idx.has(i)) { nodos.push(i); nuevo = true; }
@@ -888,7 +897,8 @@
       const q = (a, p) => a[Math.floor(p * (a.length - 1))];
       const xs = nodos.map(i => D.x[i]).sort((a, b) => a - b), ys = nodos.map(i => D.y[i]).sort((a, b) => a - b);
       const [x0, x1, y0, y1] = [q(xs, .03), q(xs, .97), q(ys, .03), q(ys, .97)];
-      esc_ = Math.max(W / (x1 - x0), H / (y1 - y0));   // cubre toda la pantalla, aunque recorte los bordes cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+      // cubre toda la pantalla, aunque recorte los bordes
+      esc_ = Math.max(W / (x1 - x0), H / (y1 - y0)); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
       apuntar();
     }
     function apuntar() {
@@ -922,8 +932,9 @@
       }
       for (let k = 0; k < nodos.length; k++) {
         const al = alfa[k] * (W < 700 ? 0.2 : 0.6); if (al < .02) continue;   // en celular el texto va encima: más tenue
-        ctx.fillStyle = `rgba(${cN},${al})`; ctx.beginPath(); ctx.arc(P[k][0], P[k][1], D.farm[nodos[k]] ? 3.2 : 2.4, 0, 6.283); ctx.fill();
+        ctx.globalAlpha = al; ctx.fillStyle = colNodo[k]; ctx.beginPath(); ctx.arc(P[k][0], P[k][1], D.farm[nodos[k]] ? 3.2 : 2.4, 0, 6.283); ctx.fill();
       }
+      ctx.globalAlpha = 1;
       // lo resaltado: semillas, resultados y las líneas entre ellos
       ctx.lineWidth = 1.6; ctx.strokeStyle = brillo; ctx.globalAlpha = .75;
       for (const [a, b] of focoArista) { if (!idx.has(a) || !idx.has(b)) continue; ctx.beginPath(); ctx.moveTo(...P[idx.get(a)]); ctx.lineTo(...P[idx.get(b)]); ctx.stroke(); }
@@ -969,9 +980,37 @@
     });
     // explorando la red: clic (o segundo toque) en un perfume abre sus parecidos
     let solo = false, tactil = false, antesCam = [[], ""];
-    cv.addEventListener("pointerdown", e => { tactil = e.pointerType !== "mouse"; });
-    cv.addEventListener("click", e => {
+    // arrastrar mueve la red; rueda o pellizco hacen zoom. La cámara va directo, sin la transición.
+    const dedos = new Map(); let arrastro = false, pinza = 0;
+    const fijar = () => { camS = metaS; camX = metaX; camY = metaY; sucio = true; };
+    function zoom(f, x, y) {   // zoom alrededor del punto (x, y) de la pantalla
+      const s = Math.max(.25, Math.min(12, metaS * f)), k = esc_ * metaS, k2 = esc_ * s;
+      metaX += (x - W / 2) / k - (x - W / 2) / k2; metaY += (y - H / 2) / k - (y - H / 2) / k2; metaS = s; fijar();
+    }
+    cv.addEventListener("pointerdown", e => {
+      tactil = e.pointerType !== "mouse";
       if (!solo) return;
+      dedos.set(e.pointerId, [e.clientX, e.clientY]); arrastro = false; pinza = 0;
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener("pointermove", e => {
+      if (!solo || !dedos.has(e.pointerId)) return;
+      const [x0, y0] = dedos.get(e.pointerId), dx = e.clientX - x0, dy = e.clientY - y0;
+      dedos.set(e.pointerId, [e.clientX, e.clientY]);
+      if (dedos.size === 2) {
+        const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinza) zoom(d / pinza, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        pinza = d; arrastro = true; return;
+      }
+      if (!arrastro && Math.hypot(dx, dy) < 2) return;
+      arrastro = true; mostrarTip(-1);
+      metaX -= dx / (esc_ * metaS); metaY -= dy / (esc_ * metaS); fijar();
+    });
+    const soltar = e => { dedos.delete(e.pointerId); pinza = 0; };
+    cv.addEventListener("pointerup", soltar); cv.addEventListener("pointercancel", soltar);
+    cv.addEventListener("wheel", e => { if (!solo) return; e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
+    cv.addEventListener("click", e => {
+      if (!solo || arrastro) return;
       const k = cercano(e.clientX, e.clientY, tactil ? 24 : 10);
       if (k >= 0 && (!tactil || k === hover)) { mostrarTip(-1); alElegir(nodos[k]); }
       else mostrarTip(k, e.clientX, e.clientY);
@@ -984,6 +1023,7 @@
       if (on) { alElegir = elegir; antesCam = [camIds, etiqueta]; if (!camIds.length && foco.size) enfocar([...foco]); }
       else enfocar(...antesCam);
     }
+    const centrar = () => apuntar();   // vuelve a encuadrar la selección, con transición
     // En el paso a paso, cada respuesta apaga los que no encajan: quedan prendidos cada vez menos
     const FRACCION = [1, 1, .55, .35, .22, .12, .07, .04];   // la primera pregunta (para quién) no filtra
     function filtrar(fn, hasta) {
@@ -1011,7 +1051,7 @@
       }
       return e;
     }
-    return { init, filtrar, resaltar, enfocar, conVecinos, explorar };
+    return { init, filtrar, resaltar, enfocar, conVecinos, explorar, centrar };
   })();
 
   /* ---------------------------------------------------------------- arranque */
