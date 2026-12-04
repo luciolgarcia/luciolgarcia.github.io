@@ -133,6 +133,8 @@
   /* filtros */
   .filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: .88rem; }
   .filtros label { display: inline-flex; align-items: center; gap: 6px; }
+  .filtros .votos b { min-width: 2.6em; text-align: right; color: var(--heading-color); }
+  .filtros .votos input { width: 150px; accent-color: var(--link-color); cursor: pointer; }
   .filtros select {
     font: inherit; font-size: .86rem; padding: 5px 8px; border-radius: 8px;
     border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color);
@@ -210,6 +212,8 @@
     .opciones { grid-template-columns: 1fr 1fr; }
     .armario { grid-template-columns: 1fr 1fr; }
     #solo-ayuda { display: none; }
+    .filtros .votos { width: 100%; white-space: nowrap; }
+    .filtros .votos input { flex: 1; width: auto; min-width: 0; }
     #solo-barra { padding-left: 8px; white-space: nowrap; }
     /* en celular, nada por debajo de .85rem */
     .chip, .badge, .porque, .stock, .nota, .piel summary, .piel-cols, .piel-cols b, .datos, .filtros, .filtros select,
@@ -470,6 +474,11 @@
     let h = `<label>${seg("donde", [["todo", "Todos"], ["farm", "En farmacia"]], opciones.donde)}</label>`;
     if (opciones.conGenero) h += `<label>${seg("genero", [["x", "Cualquiera"], ["0", "Femenino"], ["1", "Unisex"], ["2", "Masculino"]], opciones.genero)}</label>`;
     h += `<label>Precio hasta <select data-f="precio"><option value="5">sin límite</option><option value="2.5">accesible</option><option value="3.5">medio</option></select></label>`;
+    if (opciones.votos != null) {
+      const k = PASOS_VOTOS.indexOf(opciones.votos);
+      h += `<label class="votos">Con al menos <b>${fmt(opciones.votos)}</b> votos
+        <input type="range" data-f="votos" min="0" max="${PASOS_VOTOS.length - 1}" step="1" value="${k}" aria-label="Mínimo de votos"></label>`;
+    }
     h += `<label>Stock de ejemplo en <select data-f="depto"><option value="">todo el país</option>${DEPTOS.map(d => `<option>${esc(d)}</option>`).join("")}</select></label>`;
     if (opciones.conOrden) h += `<label>Ordenar por <select data-f="orden"><option value="parecido">más parecido</option><option value="rating">mejor puntuado</option><option value="precio">más accesible</option><option value="anio">más nuevo</option></select></label>
       <label><input type="checkbox" data-f="otra"> Otra casa</label>`;
@@ -485,11 +494,19 @@
       f[s.dataset.f] = b.dataset.v; f.cambio();
     });
     cont.addEventListener("change", e => {
-      const el = e.target; if (!el.dataset.f) return;
+      const el = e.target; if (!el.dataset.f || el.type === "range") return;
       f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; f.cambio();
     });
+    // la barra de votos filtra mientras se mueve
+    cont.addEventListener("input", e => {
+      const el = e.target; if (el.type !== "range") return;
+      f.votos = PASOS_VOTOS[+el.value]; el.previousElementSibling.textContent = fmt(f.votos); f.cambio();
+    });
   }
+  // escalones de la barra de votos: más finos abajo, donde están la mayoría de los perfumes
+  const PASOS_VOTOS = [0, 5, 10, 21, 50, 100, 250, 500, 1000, 2500, 5000];
   function pasa(i, f) {
+    if (f.votos && (D.votos[i] || 0) < f.votos) return false;
     if (f.donde === "farm" && !D.farm[i]) return false;
     if (+f.precio < 5 && D.precio[i] != null && D.precio[i] > +f.precio) return false;
     if (f.depto && !stock(i).some(l => l[1] === f.depto)) return false;
@@ -687,9 +704,9 @@
   $("q-reiniciar").addEventListener("click", reiniciar);
   $("q-volver").addEventListener("click", reiniciar);
 
-  // Universo del paso a paso: perfumes conocidos (100 votos o más) o en farmacia, sin mists para pelo o cuerpo
+  // Universo del paso a paso: todo menos los mists para pelo o cuerpo. Cuántos votos pedir lo elige la barra de los resultados.
   const MIST = /hair mist|body mist|body spray|hair perfume|hair fragrance|body splash|brume|cheveux|hair & body|hair and body|hair parfum|hair spray/i;
-  const enUniverso = i => (D.votos[i] >= 100 || D.farm[i]) && !MIST.test(D.nombre[i]);
+  const enUniverso = i => !MIST.test(D.nombre[i]);
   const esperado = (dist) => { if (!dist) return null; const t = dist.reduce((a, b) => a + (b || 0), 0); return t ? dist.reduce((a, b, k) => a + k * (b || 0), 0) / t : null; };
   /* Puntaje de un perfume con las respuestas hasta el paso `hasta` (incluido). Devuelve -1 si no
      pasa un filtro duro (género o presupuesto). Cada respuesta suma algo entre 0 y 1, con peso. */
@@ -714,12 +731,14 @@
     const q = 0.6 * Math.max(0, Math.min(1, ((D.rating[i] || 3) - 3) / 1.5)) + 0.4 * Math.min(1, Math.log10((D.votos[i] || 1)) / 4);
     return (w ? s / w : 0.5) * (0.75 + 0.25 * q);
   }
-  const fQuiz = { donde: "todo", precio: "5", depto: "", cambio: () => listaQuiz() };
+  const fQuiz = { donde: "todo", precio: "5", depto: "", votos: 100, cambio: () => listaQuiz() };
   function resultadosQuiz() {
     $("quiz").classList.add("oculto"); $("quiz-res").classList.remove("oculto");
     $("transicion").classList.remove("oculto");
     fQuiz.donde = resp.para === "regalo" ? "farm" : "todo";   // para regalar: lo que se consigue
-    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde }), fQuiz);
+    // por defecto, perfumes conocidos (100 votos o más); para regalar, todo lo de farmacia
+    fQuiz.votos = resp.para === "regalo" ? 0 : 100;
+    leerFiltros(filtrosHTML("quiz-filtros", { donde: fQuiz.donde, votos: fQuiz.votos }), fQuiz);
     $("quiz-filtros").querySelector('[data-f="precio"]').closest("label").classList.add("oculto");
     listaQuiz();
   }
